@@ -541,7 +541,7 @@ function renderBilling(rows){
       el('span',{class:'t'},[ el('b',{text: kind + ' · ' + month}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : '')}) ]),
       el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'})
     ]);
-    var target = rec || inv;
+    var target = (rec && rec.storage_path) ? rec : inv;
     if (target && target.storage_path) item.addEventListener('click', function(){ openDoc(target); }); else item.disabled = true;
     list.appendChild(item);
   });
@@ -716,7 +716,7 @@ function uploadForm(a, refresh){
   var file = el('input',{type:'file',accept:'.pdf,.docx,.xlsx,.png,.jpg,.jpeg'});
   var paid = el('input',{type:'date'});
   f.appendChild(el('span',{class:'eyebrow',text:'Add a file'}));
-  var invWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Invoice number (pairs invoice and receipt)', invNo));
+  var invWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Invoice number (a receipt with the same number marks the invoice paid)', invNo));
   var paidWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Paid on (leave empty if not yet paid)', paid));
   var sumWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Summary for the athlete', summary));
   field('Type', cat).concat(field('Title', title), field('Date', date)).forEach(function(n){ f.appendChild(n); });
@@ -740,6 +740,9 @@ function uploadForm(a, refresh){
         paid_on: cat.value === 'invoice' ? (paid.value || null) : null, paid_locked: cat.value === 'invoice' && !!paid.value };
       var r = await sb.from('documents').insert(row);
       if (r.error) { await sb.storage.from(BUCKET).remove([path]); throw r.error; }
+      if (row.category === 'receipt' && row.invoice_number) {
+        await sb.from('documents').update({ paid_on: row.doc_date, paid_locked: true }).eq('athlete_id', a.id).eq('category', 'invoice').eq('invoice_number', row.invoice_number).is('paid_on', null);
+      }
       f.reset(); date.value = todayISO(); sync();
       note(f, 'Uploaded. ' + a.full_name.split(' ')[0] + ' can see it now.', true);
       refresh();
