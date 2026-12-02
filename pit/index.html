@@ -278,7 +278,7 @@ $('f-forgot').addEventListener('submit', async function(e){
   var btn = this.querySelector('button[type=submit]'); btn.disabled = true;
   var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
   btn.disabled = false;
-  if (r.error) { msg('fg-msg', r.error.message); return; }
+  if (r.error) { msg('fg-msg', /rate limit/i.test(r.error.message) ? 'Too many emails were sent in the last hour. Please wait an hour and try again, or message Coach TC.' : r.error.message); return; }
   msg('fg-msg','If that email is registered, a reset link is on its way. Check your inbox and spam folder.', true);
 });
 
