@@ -79,9 +79,18 @@ main{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px calc(96
 .legend{display:flex;gap:12px;font-size:12px;color:var(--t2)}
 .legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
 .report p{margin-top:8px;font-size:15px;line-height:1.5}
-.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid;white-space:nowrap}
 .pill.paid{color:#6fe0ac;border-color:var(--green)}
-.pill.due{color:#f7c866;border-color:var(--gold)}
+.pill.due,.pill.soon{color:#f7c866;border-color:var(--gold)}
+.pill.ok{color:#6fe0ac;border-color:var(--green)}
+.pill.over{color:#ff8a98;border-color:var(--red)}
+.chip.over{color:#ff8a98}
+.bill{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:16px;padding:12px 16px;border:1px solid;font-size:15px;color:var(--t1)}
+.bill .dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}
+.bill.ok{background:rgba(60,203,140,.08);border-color:rgba(60,203,140,.45)}.bill.ok .dot{background:var(--green)}
+.bill.soon{background:rgba(217,161,59,.10);border-color:rgba(217,161,59,.55)}.bill.soon .dot{background:var(--gold)}
+.bill.over{background:rgba(232,51,74,.12);border-color:rgba(232,51,74,.6)}.bill.over .dot{background:var(--red)}
+.bill b{font-weight:600}
 .list{display:flex;flex-direction:column}
 .item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--t1);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
 .item:last-child{border-bottom:0}
@@ -185,6 +194,7 @@ input[type=file]{height:auto;padding:12px}
       </div>
       <main>
         <div class="vibe" id="vibe-card" hidden></div>
+        <button type="button" class="bill" id="bill-banner" hidden></button>
         <div class="card" id="race-card"></div>
         <div class="card" id="fit-card"></div>
         <div class="card hi report" id="report-card"></div>
@@ -389,7 +399,7 @@ async function enterApp(session){
     sb.from('fitness_daily').select('day,ctl,atl,tsb').eq('athlete_id', ath.id).gte('day', since).order('day'),
     sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,summary,invoice_number').eq('athlete_id', ath.id).order('doc_date', { ascending:false }),
     sb.from('recovery_daily').select('day,sleep_hours,hrv_ms').eq('athlete_id', ath.id).order('day', { ascending:false }).limit(14),
-    sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on').eq('athlete_id', ath.id).order('invoice_date', { ascending:false }),
+    sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on,amount,currency,due_date').eq('athlete_id', ath.id).order('invoice_date', { ascending:false }),
     sb.from('athlete_profiles').select('contact_email,phone').eq('athlete_id', ath.id).maybeSingle(),
     sb.from('sync_runs').select('ran_at,status').eq('athlete_id', ath.id).order('ran_at', { ascending:false }).limit(1)
   ]);
@@ -400,6 +410,7 @@ async function enterApp(session){
   renderRecovery(res[3].data || []);
   renderPackage(ath);
   renderBilling(res[4].data || []);
+  renderBillBanner(res[4].data || []);
   renderDocs(state.docs);
   var p = res[5].data || {};
   $('pf-email').value = p.contact_email || user.email || '';
@@ -536,6 +547,33 @@ function renderPackage(a){
   c.appendChild(g);
 }
 
+function money(r){ return r.amount != null ? (r.currency || 'AED') + ' ' + Number(r.amount).toLocaleString('en-GB',{maximumFractionDigits:2}) : ''; }
+function billState(r){
+  if (r.status === 'paid') return { cls:'ok', label:'Paid', rank:0 };
+  if (!r.due_date) return { cls:'soon', label:'Due', rank:2 };
+  var days = Math.round((new Date(r.due_date+'T00:00:00') - new Date(todayISO()+'T00:00:00'))/864e5);
+  if (days < 0) return { cls:'over', label:'Overdue', rank:3, days:days };
+  if (days <= 5) return { cls:'soon', label: days === 0 ? 'Due today' : 'Due in ' + days + (days === 1 ? ' day' : ' days'), rank:2, days:days };
+  return { cls:'ok', label:'Due ' + fmtDate(r.due_date,{day:'numeric',month:'short'}), rank:1, days:days };
+}
+function renderBillBanner(rows){
+  var b = clear($('bill-banner'));
+  if (!rows.length) { b.hidden = true; return; }
+  var worst = null;
+  rows.forEach(function(r){ var st = billState(r); if (!worst || st.rank > worst.st.rank) worst = { r:r, st:st }; });
+  var st = worst.st, r = worst.r, text;
+  if (st.rank === 3) text = [el('b',{text:'Invoice overdue'}), ' since ' + fmtDate(r.due_date,{day:'numeric',month:'short'}) + (money(r) ? ' · ' + money(r) : '')];
+  else if (st.rank === 2) text = [el('b',{text: st.label === 'Due' ? 'Invoice due' : st.label}), (money(r) ? ' · ' + money(r) : '')];
+  else if (st.rank === 1) text = [el('b',{text:'All paid'}), ' · next invoice ' + st.label.toLowerCase()];
+  else text = [el('b',{text:'All paid'}), ' · thank you'];
+  b.className = 'bill ' + st.cls;
+  b.appendChild(el('span',{class:'dot'}));
+  b.appendChild(el('span',{style:'flex:1;min-width:0'}, text));
+  b.appendChild(el('span',{class:'muted',text:'›'}));
+  b.onclick = function(){ tab('files'); };
+  b.hidden = false;
+}
+
 function renderBilling(rows){
   var c = clear($('bill-card'));
   c.appendChild(el('span',{class:'eyebrow',text:'Billing'}));
@@ -550,8 +588,8 @@ function renderBilling(rows){
     var kind = r.status === 'paid' && rec ? 'Receipt' : 'Invoice';
     var month = r.title.replace(/^(TEST\s+)?(Invoice|Receipt)\s*/i,'');
     var item = el('button',{class:'item',type:'button'},[
-      el('span',{class:'t'},[ el('b',{text: kind + ' · ' + month}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : '')}) ]),
-      el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'})
+      el('span',{class:'t'},[ el('b',{text: kind + ' · ' + month}), el('span',{class:'tiny',text:[r.invoice_number, money(r), r.paid_on ? 'paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : (r.due_date ? 'due ' + fmtDate(r.due_date,{day:'numeric',month:'short'}) : '')].filter(Boolean).join(' · ')}) ]),
+      el('span',{class:'pill ' + billState(r).cls,text: billState(r).label})
     ]);
     var target = (rec && rec.storage_path) ? rec : inv;
     if (target && target.storage_path) item.addEventListener('click', function(){ openDoc(target); }); else item.disabled = true;
@@ -615,19 +653,19 @@ async function enterCoach(){
     sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on,active,coach_tip,coach_tip_updated_at').order('full_name'),
     sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb').gte('day', since).order('day'),
     sb.from('races').select('athlete_id,name,race_date').gte('race_date', todayISO()).order('race_date'),
-    sb.from('billing_status').select('athlete_id,status')
+    sb.from('billing_status').select('athlete_id,status,due_date')
   ]);
   clear(main);
   if (res[0].error) { main.appendChild(el('p',{class:'empty',text:'Could not load athletes: ' + res[0].error.message})); return; }
   var fit = {}; (res[1].data||[]).forEach(function(r){ fit[r.athlete_id] = r; });
   var race = {}; (res[2].data||[]).forEach(function(r){ if (!race[r.athlete_id]) race[r.athlete_id] = r; });
-  var due = {}; (res[3].data||[]).forEach(function(r){ if (r.status === 'due') due[r.athlete_id] = (due[r.athlete_id]||0) + 1; });
+  var due = {}; (res[3].data||[]).forEach(function(r){ var st = billState(r); if (st.rank >= 2) { var d = due[r.athlete_id] || { n:0, rank:0 }; d.n++; d.rank = Math.max(d.rank, st.rank); due[r.athlete_id] = d; } });
   main.appendChild(el('h2',{class:'sec-h',text:'Athletes (' + res[0].data.length + ')'}));
   res[0].data.forEach(function(a){
     var chips = el('span',{class:'chips'});
     var f = fit[a.id]; if (f) chips.appendChild(el('span',{class:'chip',text:'CTL ' + r0(f.ctl) + ' · TSB ' + signed(f.tsb)}));
     var r = race[a.id]; chips.appendChild(el('span',{class:'chip',text: r ? r.name + ' · ' + fmtDate(r.race_date,{day:'numeric',month:'short'}) : 'No race'}));
-    if (due[a.id]) chips.appendChild(el('span',{class:'chip due',text: due[a.id] + ' invoice' + (due[a.id] > 1 ? 's' : '') + ' due'}));
+    if (due[a.id]) chips.appendChild(el('span',{class:'chip ' + (due[a.id].rank === 3 ? 'over' : 'due'),text: due[a.id].n + ' invoice' + (due[a.id].n > 1 ? 's' : '') + (due[a.id].rank === 3 ? ' overdue' : ' due soon')}));
     if (!a.active) chips.appendChild(el('span',{class:'chip',text:'Inactive'}));
     var b = el('button',{class:'ath',type:'button'},[ el('span',{class:'av',text:a.initials||''}), el('span',{class:'t'},[ el('b',{text:a.full_name}), chips ]), el('span',{class:'muted',text:'›'}) ]);
     b.addEventListener('click', function(){ coachAthlete(a); });
@@ -650,7 +688,7 @@ async function coachAthlete(a){
   main.appendChild(docsBox);
   async function refresh(){
     var res = await Promise.all([
-      sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on,paid_locked').eq('athlete_id', a.id).order('invoice_date',{ascending:false}),
+      sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on,paid_locked,amount,currency,due_date').eq('athlete_id', a.id).order('invoice_date',{ascending:false}),
       sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,published,invoice_number,summary').eq('athlete_id', a.id).order('doc_date',{ascending:false})
     ]);
     renderCoachBilling(billBox, res[0].data||[], refresh);
@@ -704,8 +742,8 @@ function renderCoachBilling(box, rows, refresh){
   if (!rows.length) { box.appendChild(el('p',{class:'empty',text:'No invoices yet. Upload one below.'})); return; }
   rows.forEach(function(r){
     var line = el('div',{class:'inv'});
-    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500',text:r.title}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on) : '') + (r.receipt_doc_id ? ' · receipt filed' : '') + (r.paid_locked ? ' · set by you' : ' · automatic')}) ]));
-    line.appendChild(el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'}));
+    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500',text:r.title}), el('span',{class:'tiny',text:[r.invoice_number, money(r), r.due_date ? 'due ' + fmtDate(r.due_date) : 'no due date', r.paid_on ? 'paid ' + fmtDate(r.paid_on) : '', r.receipt_doc_id ? 'receipt filed' : '', r.paid_locked ? 'set by you' : 'automatic'].filter(Boolean).join(' · ')}) ]));
+    line.appendChild(el('span',{class:'pill ' + billState(r).cls,text: billState(r).label}));
     if (r.status !== 'paid') {
       var d = el('input',{type:'date',value:todayISO(),'aria-label':'Date paid'});
       var b = el('button',{class:'btn sm',type:'button'},['Mark paid']);
@@ -746,12 +784,15 @@ function uploadForm(a, refresh){
   var title = el('input',{type:'text',placeholder:'e.g. Weekly review 30 Nov – 6 Dec'});
   var date = el('input',{type:'date',value:todayISO()});
   var invNo = el('input',{type:'text',placeholder:'e.g. INV-0042'});
+  var amt = el('input',{type:'number',min:'0',step:'0.01',inputmode:'decimal',placeholder:'e.g. 1650'});
+  var cur = el('select'); ['AED','USD','EUR','SAR'].forEach(function(c){ cur.appendChild(el('option',{value:c,text:c})); });
+  var dueIn = el('input',{type:'date'});
   var summary = el('textarea',{placeholder:'Shown on the athlete’s Home under "Latest weekly report"'});
   var file = el('input',{type:'file',accept:'.pdf,.docx,.xlsx,.png,.jpg,.jpeg'});
   var paid = el('input',{type:'date'});
   f.appendChild(el('span',{class:'eyebrow',text:'Add a file'}));
   var invWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Invoice number (a receipt with the same number marks the invoice paid)', invNo));
-  var paidWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Paid on (leave empty if not yet paid)', paid));
+  var paidWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Amount', amt).concat(field('Currency', cur), field('Due date (from the Wio invoice)', dueIn), field('Paid on (leave empty if not yet paid)', paid)));
   var sumWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Summary for the athlete', summary));
   field('Type', cat).concat(field('Title', title), field('Date', date)).forEach(function(n){ f.appendChild(n); });
   f.appendChild(invWrap); f.appendChild(paidWrap); f.appendChild(sumWrap);
@@ -765,13 +806,17 @@ function uploadForm(a, refresh){
     if (!title.value.trim()) { note(f, 'Add a title.'); return; }
     if (!file.files[0]) { note(f, 'Choose a file.'); return; }
     if ((cat.value === 'invoice' || cat.value === 'receipt') && !invNo.value.trim()) { note(f, 'Add the invoice number so the receipt can match the invoice.'); return; }
+    if (cat.value === 'invoice' && (!amt.value || !dueIn.value)) { note(f, 'Add the amount and the due date so the athlete gets the right reminder colour.'); return; }
     sub.disabled = true; note(f, 'Uploading…', true);
     try {
       var path = await uploadFile(a.id, file.files[0]);
       var row = { athlete_id: a.id, category: cat.value, title: title.value.trim(), doc_date: date.value || todayISO(), file_type: fileType(file.files[0].name), storage_path: path, published: true,
         invoice_number: (cat.value === 'invoice' || cat.value === 'receipt') ? invNo.value.trim() : null,
         summary: cat.value === 'weekly_review' ? (summary.value.trim() || null) : null,
-        paid_on: cat.value === 'invoice' ? (paid.value || null) : null, paid_locked: cat.value === 'invoice' && !!paid.value };
+        paid_on: cat.value === 'invoice' ? (paid.value || null) : null, paid_locked: cat.value === 'invoice' && !!paid.value,
+        amount: cat.value === 'invoice' && amt.value ? Number(amt.value) : null,
+        currency: cat.value === 'invoice' ? cur.value : null,
+        due_date: cat.value === 'invoice' ? (dueIn.value || null) : null };
       var r = await sb.from('documents').insert(row);
       if (r.error) { await sb.storage.from(BUCKET).remove([path]); throw r.error; }
       if (row.category === 'receipt' && row.invoice_number) {
