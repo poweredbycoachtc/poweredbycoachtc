@@ -62,6 +62,10 @@ input:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--
 main{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px calc(96px + var(--sab))}
 .card{background:var(--navy-2);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .card.hi{background:var(--navy-3)}
+.vibe{background:linear-gradient(135deg,#16305a,#0f2244);border:1px solid #2e6fd8;border-left:4px solid var(--gold);border-radius:16px;padding:14px 18px}
+.vibe .eyebrow{color:var(--gold)}
+.vibe p{margin-top:6px;font-size:17px;line-height:1.4;font-weight:500}
+.vibe small{display:block;margin-top:6px;font-size:12px;color:var(--t2)}
 .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--blue)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .muted{color:var(--t2)}.small{font-size:13px}.tiny{font-size:12px;color:var(--t3)}
@@ -180,6 +184,7 @@ input[type=file]{height:auto;padding:12px}
         <div class="who"><span class="js-name"></span><span class="av js-initials"></span></div>
       </div>
       <main>
+        <div class="vibe" id="vibe-card" hidden></div>
         <div class="card" id="race-card"></div>
         <div class="card" id="fit-card"></div>
         <div class="card hi report" id="report-card"></div>
@@ -360,13 +365,20 @@ async function enterApp(session){
   show('app'); tab('home');
   ['race-card','fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)).appendChild(el('div',{class:'spin'})); });
   var user = session.user;
-  var a = await sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on').eq('user_id', user.id).maybeSingle();
+  var a = await sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on,coach_tip,coach_tip_updated_at').eq('user_id', user.id).maybeSingle();
   if (a.error || !a.data) {
     clear($('race-card')).appendChild(el('p',{class:'empty',text:'Your account is not linked to an athlete profile yet. Message Coach TC.'}));
     ['fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)); });
     return;
   }
   var ath = a.data; state.ath = ath;
+  var vb = clear($('vibe-card'));
+  if (ath.coach_tip) {
+    vb.appendChild(el('span',{class:'eyebrow',text:"Coach's vibe"}));
+    vb.appendChild(el('p',{text: ath.coach_tip}));
+    if (ath.coach_tip_updated_at) vb.appendChild(el('small',{text:'Coach TC · ' + new Date(ath.coach_tip_updated_at).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}));
+    vb.hidden = false;
+  } else { vb.hidden = true; }
   document.querySelectorAll('.js-name').forEach(function(n){ n.textContent = ath.display_name || ath.full_name; });
   document.querySelectorAll('.js-initials').forEach(function(n){ n.textContent = ath.initials || ''; });
   document.querySelectorAll('.js-login').forEach(function(n){ n.textContent = user.email; });
@@ -600,7 +612,7 @@ async function enterCoach(){
   var main = clear($('c-main')); main.appendChild(el('div',{class:'spin'}));
   var since = new Date(Date.now() - 5*864e5).toISOString().slice(0,10);
   var res = await Promise.all([
-    sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on,active').order('full_name'),
+    sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on,active,coach_tip,coach_tip_updated_at').order('full_name'),
     sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb').gte('day', since).order('day'),
     sb.from('races').select('athlete_id,name,race_date').gte('race_date', todayISO()).order('race_date'),
     sb.from('billing_status').select('athlete_id,status')
@@ -631,6 +643,7 @@ async function coachAthlete(a){
   main.appendChild(back);
   main.appendChild(el('div',{class:'row'},[ el('div',null,[ el('div',{class:'race-name',style:'font-size:24px;margin:0',text:a.full_name}) ]), el('span',{class:'av',text:a.initials||''}) ]));
   var docsBox = el('div'); var billBox = el('div',{class:'card'});
+  main.appendChild(vibeForm(a));
   main.appendChild(packageForm(a));
   main.appendChild(billBox);
   main.appendChild(uploadForm(a, refresh));
@@ -644,6 +657,27 @@ async function coachAthlete(a){
     renderCoachDocs(docsBox, a, res[1].data||[], refresh);
   }
   refresh();
+}
+
+function vibeForm(a){
+  var f = el('form',{class:'vibe',novalidate:''});
+  var t = el('textarea',{maxlength:'280',placeholder:'One line for ' + (a.display_name || a.full_name) + ', e.g. "Easy week: sleep is your best workout."'});
+  t.value = a.coach_tip || '';
+  t.style.minHeight = '70px';
+  f.appendChild(el('span',{class:'eyebrow',text:"Coach's vibe · shown first on the athlete's Home"}));
+  field('One-liner (max 280 characters)', t).forEach(function(n){ f.appendChild(n); });
+  var row = el('div',{style:'display:flex;gap:8px'});
+  var save = el('button',{class:'btn',type:'submit',style:'flex:1'},['Save vibe']);
+  var clr = el('button',{class:'btn ghost',type:'button',style:'flex:0 0 auto;width:auto;padding:0 16px'},['Clear']);
+  row.appendChild(save); row.appendChild(clr); f.appendChild(row);
+  async function put(v){
+    var r = await sb.from('athletes').update({ coach_tip: v, coach_tip_updated_at: v ? new Date().toISOString() : null }).eq('id', a.id);
+    if (r.error) { note(f, 'Could not save: ' + r.error.message); return; }
+    a.coach_tip = v; note(f, v ? 'Saved. ' + (a.display_name || a.full_name) + ' sees it now.' : 'Cleared.', true);
+  }
+  f.addEventListener('submit', function(e){ e.preventDefault(); put(t.value.trim() || null); });
+  clr.addEventListener('click', function(){ t.value = ''; put(null); });
+  return f;
 }
 
 function packageForm(a){
