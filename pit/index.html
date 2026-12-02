@@ -534,11 +534,15 @@ function renderBilling(rows){
   var byId = {}; (state.docs||[]).forEach(function(d){ byId[d.id] = d; });
   rows.forEach(function(r){
     var inv = byId[r.invoice_doc_id];
+    var rec = r.status === 'paid' && r.receipt_doc_id ? byId[r.receipt_doc_id] : null;
+    var kind = r.status === 'paid' && rec ? 'Receipt' : 'Invoice';
+    var month = r.title.replace(/^(TEST\s+)?(Invoice|Receipt)\s*/i,'');
     var item = el('button',{class:'item',type:'button'},[
-      el('span',{class:'t'},[ el('b',{text: r.title.replace(/^Invoice\s*/i,'')}), el('span',{class:'tiny',text:'Invoice ' + (r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : '') + (r.receipt_doc_id ? ' · receipt filed' : '')}) ]),
+      el('span',{class:'t'},[ el('b',{text: kind + ' · ' + month}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : '')}) ]),
       el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'})
     ]);
-    if (inv && inv.storage_path) item.addEventListener('click', function(){ openDoc(inv); }); else item.disabled = true;
+    var target = rec || inv;
+    if (target && target.storage_path) item.addEventListener('click', function(){ openDoc(target); }); else item.disabled = true;
     list.appendChild(item);
   });
   receipts.filter(function(d){ return !matched[d.id]; }).forEach(function(d){
