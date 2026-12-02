@@ -633,7 +633,7 @@ async function coachAthlete(a){
   main.appendChild(docsBox);
   async function refresh(){
     var res = await Promise.all([
-      sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on').eq('athlete_id', a.id).order('invoice_date',{ascending:false}),
+      sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on,paid_locked').eq('athlete_id', a.id).order('invoice_date',{ascending:false}),
       sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,published,invoice_number,summary').eq('athlete_id', a.id).order('doc_date',{ascending:false})
     ]);
     renderCoachBilling(billBox, res[0].data||[], refresh);
@@ -666,22 +666,27 @@ function renderCoachBilling(box, rows, refresh){
   if (!rows.length) { box.appendChild(el('p',{class:'empty',text:'No invoices yet. Upload one below.'})); return; }
   rows.forEach(function(r){
     var line = el('div',{class:'inv'});
-    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500',text:r.title}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on) : r.receipt_doc_id ? ' · receipt filed' : '')}) ]));
+    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500',text:r.title}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on) : '') + (r.receipt_doc_id ? ' · receipt filed' : '') + (r.paid_locked ? ' · set by you' : ' · automatic')}) ]));
     line.appendChild(el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'}));
     if (r.status !== 'paid') {
       var d = el('input',{type:'date',value:todayISO(),'aria-label':'Date paid'});
       var b = el('button',{class:'btn sm',type:'button'},['Mark paid']);
       b.addEventListener('click', async function(){
         b.disabled = true;
-        var u = await sb.from('documents').update({ paid_on: d.value || todayISO() }).eq('id', r.invoice_doc_id);
+        var u = await sb.from('documents').update({ paid_on: d.value || todayISO(), paid_locked: true }).eq('id', r.invoice_doc_id);
         if (u.error) { b.disabled = false; note(line, u.error.message); return; }
         refresh();
       });
       line.appendChild(d); line.appendChild(b);
-    } else if (r.paid_on) {
-      var undo = el('button',{class:'btn sm ghost',type:'button'},['Undo']);
-      undo.addEventListener('click', async function(){ undo.disabled = true; await sb.from('documents').update({ paid_on: null }).eq('id', r.invoice_doc_id); refresh(); });
+    } else {
+      var undo = el('button',{class:'btn sm ghost',type:'button'},['Mark due']);
+      undo.addEventListener('click', async function(){ undo.disabled = true; await sb.from('documents').update({ paid_on: null, paid_locked: true }).eq('id', r.invoice_doc_id); refresh(); });
       line.appendChild(undo);
+    }
+    if (r.paid_locked) {
+      var auto = el('button',{class:'btn sm ghost',type:'button',title:'Let the receipt check decide again'},['Back to automatic']);
+      auto.addEventListener('click', async function(){ auto.disabled = true; await sb.from('documents').update({ paid_locked: false }).eq('id', r.invoice_doc_id); refresh(); });
+      line.appendChild(auto);
     }
     box.appendChild(line);
   });
@@ -728,7 +733,7 @@ function uploadForm(a, refresh){
       var row = { athlete_id: a.id, category: cat.value, title: title.value.trim(), doc_date: date.value || todayISO(), file_type: fileType(file.files[0].name), storage_path: path, published: true,
         invoice_number: (cat.value === 'invoice' || cat.value === 'receipt') ? invNo.value.trim() : null,
         summary: cat.value === 'weekly_review' ? (summary.value.trim() || null) : null,
-        paid_on: cat.value === 'invoice' ? (paid.value || null) : null };
+        paid_on: cat.value === 'invoice' ? (paid.value || null) : null, paid_locked: cat.value === 'invoice' && !!paid.value };
       var r = await sb.from('documents').insert(row);
       if (r.error) { await sb.storage.from(BUCKET).remove([path]); throw r.error; }
       f.reset(); date.value = todayISO(); sync();
