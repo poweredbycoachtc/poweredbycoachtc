@@ -350,7 +350,7 @@ async function enterApp(session){
     sb.from('fitness_daily').select('day,ctl,atl,tsb').eq('athlete_id', ath.id).gte('day', since).order('day'),
     sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,summary,invoice_number').eq('athlete_id', ath.id).order('doc_date', { ascending:false }),
     sb.from('recovery_daily').select('day,sleep_hours,hrv_ms').eq('athlete_id', ath.id).order('day', { ascending:false }).limit(14),
-    sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status').eq('athlete_id', ath.id).order('invoice_date', { ascending:false }),
+    sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on').eq('athlete_id', ath.id).order('invoice_date', { ascending:false }),
     sb.from('athlete_profiles').select('contact_email,phone').eq('athlete_id', ath.id).maybeSingle(),
     sb.from('sync_runs').select('ran_at,status').eq('athlete_id', ath.id).order('ran_at', { ascending:false }).limit(1)
   ]);
@@ -508,7 +508,7 @@ function renderBilling(rows){
   rows.forEach(function(r){
     var inv = byId[r.invoice_doc_id];
     var item = el('button',{class:'item',type:'button'},[
-      el('span',{class:'t'},[ el('b',{text: r.title.replace(/^Invoice\s*/i,'')}), el('span',{class:'tiny',text:'Invoice ' + (r.invoice_number||'') + (r.receipt_doc_id ? ' · receipt filed' : '')}) ]),
+      el('span',{class:'t'},[ el('b',{text: r.title.replace(/^Invoice\s*/i,'')}), el('span',{class:'tiny',text:'Invoice ' + (r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on,{day:'numeric',month:'short'}) : '') + (r.receipt_doc_id ? ' · receipt filed' : '')}) ]),
       el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'})
     ]);
     if (inv && inv.storage_path) item.addEventListener('click', function(){ openDoc(inv); }); else item.disabled = true;
