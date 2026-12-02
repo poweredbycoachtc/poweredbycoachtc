@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1628">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Athletes' Pit">
+<link rel="apple-touch-icon" href="../assets/logo.png">
+<title>Athletes' Pit · Powered by Coach TC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy-0:#060d1a; --navy-1:#0a1628; --navy-2:#101f38; --navy-3:#152a47;
+  --line:#1c3252; --blue:#4a9eff; --blue-deep:#2e6fd8;
+  --pink:#f06aae; --gold:#d9a13b; --green:#3ccb8c; --red:#e8334a;
+  --t1:#f2f5fa; --t2:#9db6d9; --t3:#6d87ab;
+  --display:'Barlow Condensed',sans-serif; --body:'Barlow',sans-serif; --mono:'JetBrains Mono',monospace;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--navy-1);color:var(--t1);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+
+/* auth screens */
+.auth{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:calc(56px + var(--sat)) 24px calc(32px + var(--sab));position:relative;overflow:hidden}
+.auth .trail{position:absolute;left:0;right:0;top:34%;pointer-events:none}
+.brand small{display:block;font-family:var(--display);font-weight:500;font-size:14px;letter-spacing:4px;color:var(--t2)}
+.brand b{display:block;font-family:var(--display);font-weight:700;font-size:46px;letter-spacing:1px;line-height:1}
+.brand p{margin-top:10px;color:var(--t2);font-size:15px}
+form{display:flex;flex-direction:column;gap:6px;position:relative}
+label{font-size:13px;color:var(--t2);margin-top:8px}
+input{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--navy-2);color:var(--t1);padding:0 14px;font-size:16px;font-family:var(--body);width:100%}
+input:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
+.btn{height:50px;border-radius:12px;border:0;background:var(--blue);color:#06101f;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--t1)}
+.link{background:none;border:0;color:var(--blue);font-size:14px;align-self:center;margin-top:12px;padding:6px}
+.msg{font-size:14px;min-height:20px;margin-top:8px}
+.msg.err{color:#ff8a98}.msg.ok{color:#6fe0ac}
+.tag{text-align:center;position:relative}
+.tag span{display:block;font-family:var(--display);font-size:14px;letter-spacing:3px;color:var(--t2)}
+.tag small{font-size:12px;color:var(--t3)}
+
+/* app shell */
+.top{display:flex;align-items:center;justify-content:space-between;padding:calc(16px + var(--sat)) 20px 10px}
+.top .mark{line-height:1}
+.top .mark small{display:block;font-family:var(--display);font-weight:500;font-size:11px;letter-spacing:3px;color:var(--t2)}
+.top .mark b{font-family:var(--display);font-weight:700;font-size:22px;letter-spacing:1px}
+.top h1{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:1px;text-transform:uppercase}
+.who{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--t2)}
+.av{width:38px;height:38px;border-radius:50%;background:var(--navy-3);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:600;font-size:15px;color:var(--t1)}
+main{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px calc(96px + var(--sab))}
+.card{background:var(--navy-2);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card.hi{background:var(--navy-3)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--blue)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.muted{color:var(--t2)}.small{font-size:13px}.tiny{font-size:12px;color:var(--t3)}
+.race-name{font-size:19px;font-weight:600;line-height:1.25;margin-top:6px}
+.big{font-family:var(--mono);font-weight:600;font-size:48px;line-height:1}
+.unit{font-family:var(--display);font-size:13px;letter-spacing:2px;color:var(--t2);text-transform:uppercase}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.kpi span{display:block}
+.kpi .v{font-family:var(--mono);font-weight:600;font-size:28px;line-height:1.15}
+.chart{width:100%;height:auto;display:block;margin-top:12px}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--t2)}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.report p{margin-top:8px;font-size:15px;line-height:1.5}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid}
+.pill.paid{color:#6fe0ac;border-color:var(--green)}
+.pill.due{color:#f7c866;border-color:var(--gold)}
+.list{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--t1);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.item:last-child{border-bottom:0}
+.item .t{min-width:0}
+.item .t b{display:block;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+.item .go{color:var(--t2);font-size:13px;white-space:nowrap}
+.item[disabled]{cursor:default}
+.item[disabled] .go{color:var(--t3)}
+.grid2{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin-top:10px}
+.empty{color:var(--t2);font-size:15px;margin-top:8px}
+.sec-h{font-family:var(--display);font-weight:600;font-size:15px;letter-spacing:1.5px;text-transform:uppercase;color:var(--t2);margin:6px 4px -4px}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(8,18,34,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:6px 8px calc(8px + var(--sab));z-index:10}
+nav.tabs .in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav.tabs button{background:none;border:0;color:var(--t2);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;padding:6px 0;min-height:52px}
+nav.tabs button[aria-current="page"]{color:var(--blue)}
+.spin{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 0.8s linear infinite;margin:40px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- LOADING -->
+  <div id="v-loading" class="auth" style="justify-content:center"><div class="spin" aria-label="Loading"></div></div>
+
+  <!-- SIGN IN -->
+  <section id="v-login" class="auth" hidden>
+    <svg class="trail" viewBox="0 0 390 260" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 210 C 90 200, 160 120, 410 40" fill="none" stroke="#4a9eff" stroke-width="2" opacity=".5"/><path d="M-20 230 C 110 215, 190 150, 410 90" fill="none" stroke="#4a9eff" stroke-width="1" opacity=".28"/></svg>
+    <div class="brand"><small>POWERED BY</small><b>COACH TC</b><p>Athletes' Pit · private access</p></div>
+    <form id="f-login" novalidate>
+      <label for="li-email">Email</label>
+      <input id="li-email" type="email" autocomplete="username" inputmode="email" required>
+      <label for="li-pass">Password</label>
+      <input id="li-pass" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Sign in</button>
+      <div class="msg" id="li-msg" role="status"></div>
+      <button class="link" type="button" data-go="forgot">Forgot password?</button>
+    </form>
+    <div class="tag"><span>BRIEF. EXECUTE. DEBRIEF.</span><small>For coached athletes only · TC Performance Advisory FZ-LLC</small></div>
+  </section>
+
+  <!-- FORGOT -->
+  <section id="v-forgot" class="auth" hidden>
+    <div class="brand"><small>ATHLETES' PIT</small><b>RESET</b><p>Enter the email Coach TC has on file. We'll send you a link to choose a new password.</p></div>
+    <form id="f-forgot" novalidate>
+      <label for="fg-email">Email</label>
+      <input id="fg-email" type="email" autocomplete="email" inputmode="email" required>
+      <button class="btn" type="submit">Send reset link</button>
+      <div class="msg" id="fg-msg" role="status"></div>
+      <button class="link" type="button" data-go="login">Back to sign in</button>
+    </form>
+    <div></div>
+  </section>
+
+  <!-- SET PASSWORD (invite / recovery) -->
+  <section id="v-setpw" class="auth" hidden>
+    <div class="brand"><small>ATHLETES' PIT</small><b>SET PASSWORD</b><p id="sp-intro">Choose the password you'll use to sign in.</p></div>
+    <form id="f-setpw" novalidate>
+      <label for="sp-1">New password (at least 10 characters)</label>
+      <input id="sp-1" type="password" autocomplete="new-password" minlength="10" required>
+      <label for="sp-2">Repeat password</label>
+      <input id="sp-2" type="password" autocomplete="new-password" minlength="10" required>
+      <button class="btn" type="submit">Save password</button>
+      <div class="msg" id="sp-msg" role="status"></div>
+    </form>
+    <div></div>
+  </section>
+
+  <!-- SIGNED IN -->
+  <div id="v-app" hidden style="display:flex;flex-direction:column;flex:1">
+    <!-- HOME -->
+    <section id="t-home">
+      <div class="top">
+        <div class="mark"><small>POWERED BY</small><b>COACH TC</b></div>
+        <div class="who"><span class="js-name"></span><span class="av js-initials"></span></div>
+      </div>
+      <main>
+        <div class="card" id="race-card"></div>
+        <div class="card" id="fit-card"></div>
+        <div class="card hi report" id="report-card"></div>
+      </main>
+    </section>
+
+    <!-- RECOVERY -->
+    <section id="t-recovery" hidden>
+      <div class="top"><h1>Recovery</h1><span class="av js-initials"></span></div>
+      <main><div class="card" id="rec-card"></div><p class="tiny" style="padding:0 6px">Recovery data comes from your watch through TrainingPeaks. HRV is shown when your device records it; otherwise you see your sleep.</p></main>
+    </section>
+
+    <!-- FILES -->
+    <section id="t-files" hidden>
+      <div class="top"><h1>My files</h1><span class="av js-initials"></span></div>
+      <main>
+        <div class="card" id="pkg-card"></div>
+        <div class="card" id="bill-card"></div>
+        <div id="docs"></div>
+      </main>
+    </section>
+
+    <!-- PROFILE -->
+    <section id="t-profile" hidden>
+      <div class="top"><h1>Profile</h1><span class="av js-initials"></span></div>
+      <main>
+        <div class="card">
+          <span class="eyebrow">Signed in as</span>
+          <p class="js-login" style="margin-top:6px;overflow-wrap:anywhere"></p>
+        </div>
+        <form class="card" id="f-profile" novalidate style="gap:4px">
+          <span class="eyebrow">Contact details</span>
+          <p class="tiny" style="margin-top:4px">Used by Coach TC to reach you. Your sign-in email is what password reset links go to.</p>
+          <label for="pf-email">Contact email</label>
+          <input id="pf-email" type="email" autocomplete="email" inputmode="email">
+          <label for="pf-phone">Phone (WhatsApp)</label>
+          <input id="pf-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+971 …">
+          <button class="btn" type="submit">Save details</button>
+          <div class="msg" id="pf-msg" role="status"></div>
+        </form>
+        <form class="card" id="f-chpw" novalidate>
+          <span class="eyebrow">Change password</span>
+          <label for="cp-1">New password (at least 10 characters)</label>
+          <input id="cp-1" type="password" autocomplete="new-password" minlength="10">
+          <label for="cp-2">Repeat password</label>
+          <input id="cp-2" type="password" autocomplete="new-password" minlength="10">
+          <button class="btn ghost" type="submit">Update password</button>
+          <div class="msg" id="cp-msg" role="status"></div>
+        </form>
+        <button class="btn ghost" id="signout" type="button" style="margin-top:0">Sign out</button>
+      </main>
+    </section>
+
+    <nav class="tabs" aria-label="Main">
+      <div class="in">
+        <button type="button" data-tab="home" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Home</button>
+        <button type="button" data-tab="recovery"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Recovery</button>
+        <button type="button" data-tab="files"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h6l2 2h8v11H4z"/></svg>My files</button>
+        <button type="button" data-tab="profile"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profile</button>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<script src="supabase.min.js"></script><!-- @supabase/supabase-js 2.45.4 UMD, vendored -->
+<script>
+(function(){
+'use strict';
+var SUPABASE_URL = 'https://bbdxswoyieevlnrqrylm.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_X8b2U50DvXvvglXAekR2eQ_PyuooaeX'; // public by design; data is protected by row-level security
+var BUCKET = 'athlete-docs';
+var APP_URL = location.origin + location.pathname;
+
+// Read the link type before the client consumes the URL hash
+var linkType = (function(){
+  var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  var q = new URLSearchParams(location.search);
+  return h.get('type') || q.get('type') || '';
+})();
+var linkError = new URLSearchParams(location.hash.replace(/^#/, '')).get('error_description');
+
+var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
+
+var $ = function(id){ return document.getElementById(id); };
+var views = ['loading','login','forgot','setpw','app'];
+function show(v){ views.forEach(function(n){ $('v-'+n).hidden = (n !== v); }); window.scrollTo(0,0); }
+function msg(id, text, ok){ var el = $(id); el.textContent = text || ''; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function el(tag, attrs, kids){
+  var e = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function(k){
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'class') e.className = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function(c){ if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function clear(node){ while (node.firstChild) node.removeChild(node.firstChild); return node; }
+function fmtDate(d, opts){ return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', opts || { day:'numeric', month:'short', year:'numeric' }); }
+function todayISO(){ var d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
+function r0(n){ return n == null ? '–' : String(Math.round(Number(n))); }
+function signed(n){ if (n == null) return '–'; var v = Math.round(Number(n)); return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); }
+
+document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click', function(){ show(b.getAttribute('data-go')); }); });
+
+// ---------- AUTH ----------
+$('f-login').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var btn = this.querySelector('button[type=submit]'); btn.disabled = true; msg('li-msg','');
+  var r = await sb.auth.signInWithPassword({ email: $('li-email').value.trim(), password: $('li-pass').value });
+  btn.disabled = false;
+  if (r.error) { msg('li-msg', r.error.message === 'Invalid login credentials' ? 'Email or password not recognised.' : r.error.message); return; }
+  $('li-pass').value = '';
+  enterApp(r.data.session);
+});
+
+$('f-forgot').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var email = $('fg-email').value.trim();
+  if (!email) { msg('fg-msg','Enter your email.'); return; }
+  var btn = this.querySelector('button[type=submit]'); btn.disabled = true;
+  var r = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
+  btn.disabled = false;
+  if (r.error) { msg('fg-msg', r.error.message); return; }
+  msg('fg-msg','If that email is registered, a reset link is on its way. Check your inbox and spam folder.', true);
+});
+
+$('f-setpw').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var a = $('sp-1').value, b = $('sp-2').value;
+  if (a.length < 10) { msg('sp-msg','Use at least 10 characters.'); return; }
+  if (a !== b) { msg('sp-msg','The two passwords do not match.'); return; }
+  var btn = this.querySelector('button[type=submit]'); btn.disabled = true;
+  var r = await sb.auth.updateUser({ password: a });
+  btn.disabled = false;
+  if (r.error) { msg('sp-msg', r.error.message); return; }
+  $('sp-1').value = $('sp-2').value = '';
+  history.replaceState(null, '', APP_URL);
+  var s = await sb.auth.getSession();
+  enterApp(s.data.session);
+});
+
+$('f-chpw').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var a = $('cp-1').value, b = $('cp-2').value;
+  if (a.length < 10) { msg('cp-msg','Use at least 10 characters.'); return; }
+  if (a !== b) { msg('cp-msg','The two passwords do not match.'); return; }
+  var r = await sb.auth.updateUser({ password: a });
+  if (r.error) { msg('cp-msg', r.error.message); return; }
+  $('cp-1').value = $('cp-2').value = '';
+  msg('cp-msg','Password updated.', true);
+});
+
+$('signout').addEventListener('click', async function(){ await sb.auth.signOut(); state = {}; show('login'); });
+
+sb.auth.onAuthStateChange(function(evt){
+  if (evt === 'PASSWORD_RECOVERY') { $('sp-intro').textContent = 'Choose a new password for your account.'; show('setpw'); }
+});
+
+// ---------- TABS ----------
+document.querySelectorAll('nav.tabs button').forEach(function(b){
+  b.addEventListener('click', function(){ tab(b.getAttribute('data-tab')); });
+});
+function tab(name){
+  ['home','recovery','files','profile'].forEach(function(t){ $('t-'+t).hidden = (t !== name); });
+  document.querySelectorAll('nav.tabs button').forEach(function(b){
+    if (b.getAttribute('data-tab') === name) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  window.scrollTo(0,0);
+}
+
+// ---------- DATA ----------
+var state = {};
+async function enterApp(session){
+  if (!session) { show('login'); return; }
+  show('app'); tab('home');
+  ['race-card','fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)).appendChild(el('div',{class:'spin'})); });
+  var user = session.user;
+  var a = await sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on').eq('user_id', user.id).maybeSingle();
+  if (a.error || !a.data) {
+    clear($('race-card')).appendChild(el('p',{class:'empty',text:'Your account is not linked to an athlete profile yet. Message Coach TC.'}));
+    ['fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)); });
+    return;
+  }
+  var ath = a.data; state.ath = ath;
+  document.querySelectorAll('.js-name').forEach(function(n){ n.textContent = ath.display_name || ath.full_name; });
+  document.querySelectorAll('.js-initials').forEach(function(n){ n.textContent = ath.initials || ''; });
+  document.querySelectorAll('.js-login').forEach(function(n){ n.textContent = user.email; });
+
+  var since = new Date(Date.now() - 43*864e5).toISOString().slice(0,10);
+  var res = await Promise.all([
+    sb.from('races').select('name,race_date,priority').eq('athlete_id', ath.id).gte('race_date', todayISO()).order('race_date').limit(4),
+    sb.from('fitness_daily').select('day,ctl,atl,tsb').eq('athlete_id', ath.id).gte('day', since).order('day'),
+    sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,summary,invoice_number').eq('athlete_id', ath.id).order('doc_date', { ascending:false }),
+    sb.from('recovery_daily').select('day,sleep_hours,hrv_ms').eq('athlete_id', ath.id).order('day', { ascending:false }).limit(14),
+    sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status').eq('athlete_id', ath.id).order('invoice_date', { ascending:false }),
+    sb.from('athlete_profiles').select('contact_email,phone').eq('athlete_id', ath.id).maybeSingle(),
+    sb.from('sync_runs').select('ran_at,status').eq('athlete_id', ath.id).order('ran_at', { ascending:false }).limit(1)
+  ]);
+  state.docs = res[2].data || [];
+  renderRace(res[0].data || []);
+  renderFitness(res[1].data || [], (res[6].data || [])[0]);
+  renderReport(state.docs);
+  renderRecovery(res[3].data || []);
+  renderPackage(ath);
+  renderBilling(res[4].data || []);
+  renderDocs(state.docs);
+  var p = res[5].data || {};
+  $('pf-email').value = p.contact_email || user.email || '';
+  $('pf-phone').value = p.phone || '';
+}
+
+function renderRace(races){
+  var c = clear($('race-card'));
+  c.appendChild(el('span',{class:'eyebrow',text:'Next race'}));
+  if (!races.length) { c.appendChild(el('p',{class:'empty',text:'No race on your calendar yet. When Coach TC adds one in TrainingPeaks it appears here the next morning.'})); return; }
+  var r = races[0];
+  var days = Math.round((new Date(r.race_date+'T00:00:00') - new Date(todayISO()+'T00:00:00')) / 864e5);
+  var big = days >= 14 ? Math.floor(days/7) : days;
+  var unit = days >= 14 ? 'weeks to go' : (days === 1 ? 'day to go' : days === 0 ? 'race day' : 'days to go');
+  c.appendChild(el('div',{class:'row'},[
+    el('div',{style:'min-width:0'},[
+      el('div',{class:'race-name',text:r.name}),
+      el('div',{class:'small muted',text: fmtDate(r.race_date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}) + (r.priority ? ' · ' + r.priority + ' race' : '')})
+    ]),
+    el('div',{style:'text-align:right'},[ el('div',{class:'big',text: days === 0 ? '0' : String(big)}), el('div',{class:'unit',text:unit}) ])
+  ]));
+  if (races.length > 1) {
+    var then = races.slice(1).map(function(x){ return x.name + ' (' + fmtDate(x.race_date,{day:'numeric',month:'short'}) + ')'; }).join(' · ');
+    c.appendChild(el('p',{class:'tiny',style:'margin-top:10px',text:'Then: ' + then}));
+  }
+}
+
+function renderFitness(rows, sync){
+  var c = clear($('fit-card'));
+  c.appendChild(el('div',{class:'row'},[ el('span',{class:'eyebrow',text:'Fitness and fatigue'}), el('span',{class:'tiny',text:'Last 6 weeks'}) ]));
+  if (!rows.length) { c.appendChild(el('p',{class:'empty',text:'No TrainingPeaks data yet. The first sync runs at 08:00 Dubai time.'})); return; }
+  var last = rows[rows.length-1], first = rows[0];
+  var tsb = Number(last.tsb);
+  var form = tsb > 10 ? 'fresh' : tsb >= -10 ? 'balanced' : tsb >= -30 ? 'productive load' : 'very tired';
+  function kpi(label, val, color, note){ return el('div',{class:'kpi'},[ el('span',{class:'small muted',text:label}), el('span',{class:'v',style:'color:'+color,text:val}), el('span',{class:'tiny',text:note}) ]); }
+  c.appendChild(el('div',{class:'kpis'},[
+    kpi('Fitness · CTL', r0(last.ctl), 'var(--blue)', r0(first.ctl) + ' on ' + fmtDate(first.day,{day:'numeric',month:'short'})),
+    kpi('Fatigue · ATL', r0(last.atl), 'var(--pink)', 'last 7 days'),
+    kpi('Form · TSB', signed(last.tsb), 'var(--gold)', form)
+  ]));
+  // chart
+  var W = 320, H = 110, pad = 14;
+  var vals = []; rows.forEach(function(r){ vals.push(Number(r.ctl), Number(r.atl)); });
+  var max = Math.max.apply(null, vals) * 1.08, min = Math.min(0, Math.min.apply(null, vals));
+  function x(i){ return rows.length === 1 ? W : (i/(rows.length-1))*W; }
+  function y(v){ return (H - pad) - ((v - min)/(max - min || 1))*(H - pad - 6); }
+  function pts(key){ return rows.map(function(r,i){ return x(i).toFixed(1)+','+y(Number(r[key])).toFixed(1); }).join(' '); }
+  var ns = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+(H+14)); svg.setAttribute('class','chart'); svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Fitness '+r0(first.ctl)+' to '+r0(last.ctl)+', fatigue '+r0(first.atl)+' to '+r0(last.atl)+' over the last six weeks');
+  function add(tag, a){ var n = document.createElementNS(ns, tag); Object.keys(a).forEach(function(k){ n.setAttribute(k, a[k]); }); svg.appendChild(n); return n; }
+  add('line',{x1:0,y1:H-pad+1,x2:W,y2:H-pad+1,stroke:'#1c3252'});
+  add('polyline',{points:pts('atl'),fill:'none',stroke:'#f06aae','stroke-width':1.8,'stroke-linejoin':'round'});
+  add('polyline',{points:pts('ctl'),fill:'none',stroke:'#4a9eff','stroke-width':2.6,'stroke-linejoin':'round'});
+  add('circle',{cx:x(rows.length-1),cy:y(Number(last.ctl)),r:4,fill:'#4a9eff'});
+  var t1 = add('text',{x:0,y:H+10,fill:'#9db6d9','font-size':10}); t1.textContent = fmtDate(first.day,{day:'numeric',month:'short'});
+  var t2 = add('text',{x:W,y:H+10,fill:'#9db6d9','font-size':10,'text-anchor':'end'}); t2.textContent = fmtDate(last.day,{day:'numeric',month:'short'});
+  c.appendChild(svg);
+  var when = sync ? 'Updated ' + new Date(sync.ran_at).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : 'From TrainingPeaks · ' + fmtDate(last.day,{weekday:'short',day:'numeric',month:'short'});
+  c.appendChild(el('div',{class:'row',style:'margin-top:6px'},[
+    el('span',{class:'tiny',text:when}),
+    el('span',{class:'legend'},[ el('span',null,[el('i',{style:'background:#4a9eff'}),'Fitness']), el('span',null,[el('i',{style:'background:#f06aae'}),'Fatigue']) ])
+  ]));
+}
+
+function renderReport(docs){
+  var c = clear($('report-card'));
+  var w = docs.filter(function(d){ return d.category === 'weekly_review'; })[0];
+  c.appendChild(el('span',{class:'eyebrow',text:'Latest weekly report'}));
+  if (!w) { c.appendChild(el('p',{class:'empty',text:'Your first weekly report will appear here.'})); return; }
+  c.appendChild(el('div',{class:'race-name',style:'font-size:17px',text:w.title}));
+  c.appendChild(el('p',{class:'muted',text: w.summary || 'Weekly review from Coach TC, ' + fmtDate(w.doc_date) + '.'}));
+  c.appendChild(downloadBtn(w, 'Download report'));
+}
+
+function downloadBtn(doc, label){
+  var b = el('button',{class:'btn',type:'button'},[label]);
+  if (!doc.storage_path) { b.disabled = true; b.textContent = 'File not uploaded yet'; return b; }
+  b.addEventListener('click', function(){ openDoc(doc, b); });
+  return b;
+}
+async function openDoc(doc, btn){
+  if (!doc.storage_path) return;
+  if (btn) btn.disabled = true;
+  var r = await sb.storage.from(BUCKET).createSignedUrl(doc.storage_path, 120, { download: false });
+  if (btn) btn.disabled = false;
+  if (r.error) { alertInline(btn, 'Could not open the file. Try again.'); return; }
+  location.href = r.data.signedUrl;
+}
+function alertInline(btn, text){ if (!btn) return; var m = el('div',{class:'msg err',text:text}); btn.after(m); setTimeout(function(){ m.remove(); }, 4000); }
+
+function renderRecovery(rows){
+  var c = clear($('rec-card'));
+  var hrv = rows.filter(function(r){ return r.hrv_ms != null; });
+  var sleep = rows.filter(function(r){ return r.sleep_hours != null; });
+  var useHrv = hrv.length >= 3;
+  var data = (useHrv ? hrv : sleep).slice(0,7).reverse();
+  c.appendChild(el('span',{class:'eyebrow',text: useHrv ? 'Heart rate variability' : 'Sleep'}));
+  if (!data.length) { c.appendChild(el('p',{class:'empty',text:'No recovery data yet. If your watch records sleep or HRV and syncs to TrainingPeaks, it shows here after the 08:00 update.'})); return; }
+  var key = useHrv ? 'hrv_ms' : 'sleep_hours';
+  var avg = data.reduce(function(s,r){ return s + Number(r[key]); }, 0) / data.length;
+  var lastV = Number(data[data.length-1][key]);
+  function fmtSleep(h){ var m = Math.round(h*60); return Math.floor(m/60) + ' h ' + String(m%60).padStart(2,'0'); }
+  c.appendChild(el('div',{class:'row',style:'margin-top:10px;align-items:flex-end'},[
+    el('div',null,[ el('div',{class:'big',style:'font-size:40px',text: useHrv ? String(Math.round(lastV)) : fmtSleep(lastV)}), el('div',{class:'unit',text: useHrv ? 'ms last night' : 'last night'}) ]),
+    el('div',{style:'text-align:right'},[ el('div',{class:'small muted',text:'7-night average'}), el('div',{style:'font-family:var(--mono);font-size:18px',text: useHrv ? Math.round(avg) + ' ms' : fmtSleep(avg)}) ])
+  ]));
+  var maxV = Math.max.apply(null, data.map(function(r){ return Number(r[key]); })) * 1.1;
+  var bars = el('div',{style:'display:grid;grid-template-columns:repeat('+data.length+',minmax(0,1fr));gap:8px;align-items:end;height:120px;margin-top:16px'});
+  data.forEach(function(r){
+    var v = Number(r[key]);
+    var low = useHrv ? v < avg*0.9 : v < 7;
+    bars.appendChild(el('div',{style:'display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end'},[
+      el('div',{style:'width:100%;border-radius:6px 6px 2px 2px;height:'+Math.max(6,(v/maxV)*96)+'px;background:'+(low?'var(--gold)':'var(--blue)'),title: useHrv ? Math.round(v)+' ms' : fmtSleep(v)}),
+      el('span',{class:'tiny',text: new Date(r.day+'T00:00:00').toLocaleDateString('en-GB',{weekday:'narrow'})})
+    ]));
+  });
+  c.appendChild(bars);
+  c.appendChild(el('p',{class:'tiny',style:'margin-top:10px',text: useHrv ? 'Gold bars: more than 10% below your 7-night average.' : 'Gold bars: under 7 hours.'}));
+}
+
+function renderPackage(a){
+  var c = clear($('pkg-card'));
+  c.appendChild(el('span',{class:'eyebrow',text:'My package'}));
+  c.appendChild(el('div',{class:'race-name',style:'font-size:18px',text: a.package_name || 'Coaching package'}));
+  var g = el('div',{class:'grid2'});
+  g.appendChild(el('span',{class:'muted',text:'Renews'})); g.appendChild(el('span',{text: a.renews_on ? fmtDate(a.renews_on) : 'Not set'}));
+  g.appendChild(el('span',{class:'muted',text:'Terms'}));
+  var waiver = (state.docs||[]).filter(function(d){ return d.category === 'onboarding' && /waiver|terms/i.test(d.title); })[0];
+  var t = el('span',{text: a.terms_accepted_on ? 'Accepted ' + fmtDate(a.terms_accepted_on) : 'Not recorded'});
+  if (waiver && waiver.storage_path) { t.appendChild(document.createTextNode(' · ')); var l = el('a',{href:'#'},['read']); l.addEventListener('click', function(e){ e.preventDefault(); openDoc(waiver); }); t.appendChild(l); }
+  g.appendChild(t);
+  c.appendChild(g);
+}
+
+function renderBilling(rows){
+  var c = clear($('bill-card'));
+  c.appendChild(el('span',{class:'eyebrow',text:'Billing'}));
+  var receipts = (state.docs||[]).filter(function(d){ return d.category === 'receipt'; });
+  var matched = {}; rows.forEach(function(r){ if (r.receipt_doc_id) matched[r.receipt_doc_id] = 1; });
+  if (!rows.length && !receipts.length) { c.appendChild(el('p',{class:'empty',text:'No invoices yet.'})); return; }
+  var list = el('div',{class:'list'});
+  var byId = {}; (state.docs||[]).forEach(function(d){ byId[d.id] = d; });
+  rows.forEach(function(r){
+    var inv = byId[r.invoice_doc_id];
+    var item = el('button',{class:'item',type:'button'},[
+      el('span',{class:'t'},[ el('b',{text: r.title.replace(/^Invoice\s*/i,'')}), el('span',{class:'tiny',text:'Invoice ' + (r.invoice_number||'') + (r.receipt_doc_id ? ' · receipt filed' : '')}) ]),
+      el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'})
+    ]);
+    if (inv && inv.storage_path) item.addEventListener('click', function(){ openDoc(inv); }); else item.disabled = true;
+    list.appendChild(item);
+  });
+  receipts.filter(function(d){ return !matched[d.id]; }).forEach(function(d){
+    var item = el('button',{class:'item',type:'button'},[
+      el('span',{class:'t'},[ el('b',{text:d.title}), el('span',{class:'tiny',text:'Receipt ' + (d.invoice_number||'')}) ]),
+      el('span',{class:'pill paid',text:'Paid'})
+    ]);
+    if (d.storage_path) item.addEventListener('click', function(){ openDoc(d); }); else item.disabled = true;
+    list.appendChild(item);
+  });
+  c.appendChild(list);
+}
+
+var CATS = [['weekly_review','Weekly reviews'],['minutes','Call minutes'],['analysis','Analyses'],['race','Race briefings and debriefs'],['onboarding','Onboarding']];
+function renderDocs(docs){
+  var box = clear($('docs'));
+  var any = false;
+  CATS.forEach(function(cat){
+    var ds = docs.filter(function(d){ return d.category === cat[0]; });
+    if (!ds.length) return; any = true;
+    box.appendChild(el('h2',{class:'sec-h',text:cat[1]}));
+    var card = el('div',{class:'card',style:'padding:4px 18px;margin-top:12px;margin-bottom:12px'});
+    var list = el('div',{class:'list'});
+    ds.forEach(function(d){
+      var it = el('button',{class:'item',type:'button'},[
+        el('span',{class:'t'},[ el('b',{text:d.title}), el('span',{class:'tiny',text: fmtDate(d.doc_date) + (d.file_type ? ' · ' + d.file_type : '')}) ]),
+        el('span',{class:'go',text: d.storage_path ? 'Open ›' : 'Soon'})
+      ]);
+      if (d.storage_path) it.addEventListener('click', function(){ openDoc(d, it); }); else it.disabled = true;
+      list.appendChild(it);
+    });
+    card.appendChild(list); box.appendChild(card);
+  });
+  if (!any) box.appendChild(el('div',{class:'card'},[ el('p',{class:'empty',text:'Documents Coach TC shares with you will appear here.'}) ]));
+}
+
+$('f-profile').addEventListener('submit', async function(e){
+  e.preventDefault();
+  if (!state.ath) return;
+  var email = $('pf-email').value.trim(), phone = $('pf-phone').value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg('pf-msg','That email does not look right.'); return; }
+  var r = await sb.from('athlete_profiles').upsert({ athlete_id: state.ath.id, contact_email: email || null, phone: phone || null, updated_at: new Date().toISOString() });
+  if (r.error) { msg('pf-msg','Could not save: ' + r.error.message); return; }
+  msg('pf-msg','Saved.', true);
+});
+
+// ---------- BOOT ----------
+(async function boot(){
+  if (linkError) { show('login'); msg('li-msg', 'That link has expired or was already used. Use “Forgot password?” to get a new one.'); history.replaceState(null,'',APP_URL); return; }
+  var s = await sb.auth.getSession();
+  if (s.data.session && (linkType === 'invite' || linkType === 'recovery' || linkType === 'signup')) {
+    $('sp-intro').textContent = linkType === 'recovery' ? 'Choose a new password for your account.' : 'Welcome to the Athletes’ Pit. Choose the password you’ll use to sign in.';
+    show('setpw'); return;
+  }
+  if (s.data.session) enterApp(s.data.session); else show('login');
+})();
+})();
+</script>
+</body>
+</html>

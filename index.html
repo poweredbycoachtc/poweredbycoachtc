@@ -43,6 +43,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(6,13,26,.82);
 .btn-line{border:1px solid var(--line);color:var(--t2);background:transparent}
 .btn-line:hover{border-color:var(--blue);color:var(--t1)}
 .nav-links .btn{padding:9px 18px;font-size:14px}
+.nav-right{display:flex;align-items:center;gap:10px}
+.pit-mobile{display:none;font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--t1);border:1px solid var(--blue-deep);border-radius:4px;padding:7px 12px}
 #menu-btn{display:none;background:none;border:1px solid var(--line);color:var(--t2);border-radius:4px;padding:7px 12px;font-family:var(--mono);font-size:12px;letter-spacing:1px}
 
 /* hero */
@@ -153,6 +155,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--navy-0);padding:44
   .wpb-flex,.about-flex{grid-template-columns:1fr}
   .nav-links{display:none;position:absolute;top:100%;left:0;right:0;background:rgba(6,13,26,.97);flex-direction:column;padding:20px 24px;border-bottom:1px solid var(--line)}
   .nav-links.open{display:flex}
+  .pit-mobile{display:inline-block}
   #menu-btn{display:block}
 }
 @media(max-width:600px){
@@ -168,13 +171,15 @@ footer{border-top:1px solid var(--line-soft);background:var(--navy-0);padding:44
 <nav>
   <div class="nav-in">
     <a href="#top"><img src="assets/logo-white.png" alt="Powered by Coach TC"></a>
-    <button id="menu-btn" aria-label="Menu">MENU</button>
+    <div class="nav-right"><a href="pit/" class="pit-mobile">ATHLETES' PIT</a>
+    <button id="menu-btn" aria-label="Menu">MENU</button></div>
     <div class="nav-links" id="nav-links">
       <a href="#method">Method</a>
       <a href="#coaching">Coaching</a>
       <a href="#results">Results</a>
       <a href="#brief">Weekly Brief</a>
       <a href="#about">The Coach</a>
+      <a href="pit/" class="btn btn-line">Athletes' Pit</a>
       <a href="#apply" class="btn btn-blue">Apply</a>
     </div>
   </div>
@@ -335,6 +340,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--navy-0);padding:44
         <a href="https://www.instagram.com/powered_by_coach_tc" target="_blank" rel="noopener">Instagram</a>
         <a href="https://www.youtube.com/@PoweredByCoachTC" target="_blank" rel="noopener">YouTube</a>
         <a href="#brief">Weekly Brief</a>
+        <a href="pit/">Athletes' Pit (athlete login)</a>
         <a href="https://tommasocartacci.com" target="_blank" rel="noopener">Executive coaching → tommasocartacci.com</a>
       </div>
     </div>
