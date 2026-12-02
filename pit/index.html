@@ -23,6 +23,7 @@
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
 }
 *{margin:0;padding:0;box-sizing:border-box}
+html{color-scheme:dark}
 html,body{height:100%}
 body{background:var(--navy-1);color:var(--t1);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
 a{color:var(--blue);text-decoration:none}
@@ -93,6 +94,21 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(8,18,34,.96);bac
 nav.tabs .in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 nav.tabs button{background:none;border:0;color:var(--t2);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;padding:6px 0;min-height:52px}
 nav.tabs button[aria-current="page"]{color:var(--blue)}
+select,textarea{border-radius:12px;border:1px solid var(--line);background:var(--navy-2);color:var(--t1);padding:12px 14px;font-size:16px;font-family:var(--body);width:100%}
+select{height:50px;padding:0 12px}
+textarea{min-height:96px;resize:vertical;line-height:1.45}
+input[type=file]{height:auto;padding:12px}
+.btn.sm{height:38px;width:auto;padding:0 14px;font-size:14px;margin-top:0;border-radius:10px}
+.ath{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--navy-2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--t1)}
+.ath .t{flex:1;min-width:0}
+.ath b{display:block;font-size:16px;font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12px;color:var(--t2);background:var(--navy-3);border-radius:999px;padding:2px 9px}
+.chip.due{color:#f7c866}
+.inv{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.inv:last-child{border-bottom:0}
+.inv .t{flex:1 1 160px;min-width:0}
+.inv input[type=date]{height:38px;width:150px;font-size:14px;padding:0 10px}
 .spin{width:22px;height:22px;border:2px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:s 0.8s linear infinite;margin:40px auto}
 @keyframes s{to{transform:rotate(360deg)}}
 </style>
@@ -145,6 +161,15 @@ nav.tabs button[aria-current="page"]{color:var(--blue)}
     </form>
     <div></div>
   </section>
+
+  <!-- COACH -->
+  <div id="v-coach" hidden>
+    <div class="top">
+      <div class="mark"><small>COACH VIEW</small><b>ATHLETES' PIT</b></div>
+      <button class="link" id="c-signout" type="button" style="margin:0">Sign out</button>
+    </div>
+    <main id="c-main" style="padding-bottom:calc(32px + var(--sab))"></main>
+  </div>
 
   <!-- SIGNED IN -->
   <div id="v-app" hidden style="display:flex;flex-direction:column;flex:1">
@@ -239,7 +264,7 @@ var linkError = new URLSearchParams(location.hash.replace(/^#/, '')).get('error_
 var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
 
 var $ = function(id){ return document.getElementById(id); };
-var views = ['loading','login','forgot','setpw','app'];
+var views = ['loading','login','forgot','setpw','app','coach'];
 function show(v){ views.forEach(function(n){ $('v-'+n).hidden = (n !== v); }); window.scrollTo(0,0); }
 function msg(id, text, ok){ var el = $(id); el.textContent = text || ''; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
 function el(tag, attrs, kids){
@@ -330,6 +355,8 @@ function tab(name){
 var state = {};
 async function enterApp(session){
   if (!session) { show('login'); return; }
+  var co = await sb.from('coaches').select('user_id').eq('user_id', session.user.id).maybeSingle();
+  if (co.data) { enterCoach(); return; }
   show('app'); tab('home');
   ['race-card','fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)).appendChild(el('div',{class:'spin'})); });
   var user = session.user;
@@ -557,6 +584,208 @@ $('f-profile').addEventListener('submit', async function(e){
   if (r.error) { msg('pf-msg','Could not save: ' + r.error.message); return; }
   msg('pf-msg','Saved.', true);
 });
+
+// ---------- COACH ----------
+$('c-signout').addEventListener('click', async function(){ await sb.auth.signOut(); state = {}; show('login'); });
+var CAT_LABEL = { weekly_review:'Weekly review', minutes:'Call minutes', analysis:'Analysis', race:'Race briefing / debrief', onboarding:'Onboarding', invoice:'Invoice', receipt:'Receipt' };
+function field(label, input){ var id = 'c-' + Math.random().toString(36).slice(2,8); input.id = id; return [el('label',{for:id,text:label}), input]; }
+function note(box, text, ok){ var m = box.querySelector('.msg'); if (!m) { m = el('div',{class:'msg'}); box.appendChild(m); } m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+async function enterCoach(){
+  show('coach');
+  var main = clear($('c-main')); main.appendChild(el('div',{class:'spin'}));
+  var since = new Date(Date.now() - 5*864e5).toISOString().slice(0,10);
+  var res = await Promise.all([
+    sb.from('athletes').select('id,full_name,display_name,initials,package_name,renews_on,terms_accepted_on,active').order('full_name'),
+    sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb').gte('day', since).order('day'),
+    sb.from('races').select('athlete_id,name,race_date').gte('race_date', todayISO()).order('race_date'),
+    sb.from('billing_status').select('athlete_id,status')
+  ]);
+  clear(main);
+  if (res[0].error) { main.appendChild(el('p',{class:'empty',text:'Could not load athletes: ' + res[0].error.message})); return; }
+  var fit = {}; (res[1].data||[]).forEach(function(r){ fit[r.athlete_id] = r; });
+  var race = {}; (res[2].data||[]).forEach(function(r){ if (!race[r.athlete_id]) race[r.athlete_id] = r; });
+  var due = {}; (res[3].data||[]).forEach(function(r){ if (r.status === 'due') due[r.athlete_id] = (due[r.athlete_id]||0) + 1; });
+  main.appendChild(el('h2',{class:'sec-h',text:'Athletes (' + res[0].data.length + ')'}));
+  res[0].data.forEach(function(a){
+    var chips = el('span',{class:'chips'});
+    var f = fit[a.id]; if (f) chips.appendChild(el('span',{class:'chip',text:'CTL ' + r0(f.ctl) + ' · TSB ' + signed(f.tsb)}));
+    var r = race[a.id]; chips.appendChild(el('span',{class:'chip',text: r ? r.name + ' · ' + fmtDate(r.race_date,{day:'numeric',month:'short'}) : 'No race'}));
+    if (due[a.id]) chips.appendChild(el('span',{class:'chip due',text: due[a.id] + ' invoice' + (due[a.id] > 1 ? 's' : '') + ' due'}));
+    if (!a.active) chips.appendChild(el('span',{class:'chip',text:'Inactive'}));
+    var b = el('button',{class:'ath',type:'button'},[ el('span',{class:'av',text:a.initials||''}), el('span',{class:'t'},[ el('b',{text:a.full_name}), chips ]), el('span',{class:'muted',text:'›'}) ]);
+    b.addEventListener('click', function(){ coachAthlete(a); });
+    main.appendChild(b);
+  });
+  main.appendChild(el('p',{class:'tiny',style:'padding:4px 6px',text:'To add an athlete: invite their email in Supabase (Authentication → Users), then ask Claude to link them.'}));
+}
+
+async function coachAthlete(a){
+  var main = clear($('c-main')); window.scrollTo(0,0);
+  var back = el('button',{class:'link',type:'button',style:'align-self:flex-start;margin:0;padding:4px 2px'},['‹ All athletes']);
+  back.addEventListener('click', enterCoach);
+  main.appendChild(back);
+  main.appendChild(el('div',{class:'row'},[ el('div',null,[ el('div',{class:'race-name',style:'font-size:24px;margin:0',text:a.full_name}) ]), el('span',{class:'av',text:a.initials||''}) ]));
+  var docsBox = el('div'); var billBox = el('div',{class:'card'});
+  main.appendChild(packageForm(a));
+  main.appendChild(billBox);
+  main.appendChild(uploadForm(a, refresh));
+  main.appendChild(docsBox);
+  async function refresh(){
+    var res = await Promise.all([
+      sb.from('billing_status').select('invoice_number,invoice_date,title,invoice_doc_id,receipt_doc_id,status,paid_on').eq('athlete_id', a.id).order('invoice_date',{ascending:false}),
+      sb.from('documents').select('id,category,title,doc_date,file_type,storage_path,published,invoice_number,summary').eq('athlete_id', a.id).order('doc_date',{ascending:false})
+    ]);
+    renderCoachBilling(billBox, res[0].data||[], refresh);
+    renderCoachDocs(docsBox, a, res[1].data||[], refresh);
+  }
+  refresh();
+}
+
+function packageForm(a){
+  var f = el('form',{class:'card',novalidate:''});
+  var pkg = el('input',{type:'text',value:a.package_name||''});
+  var ren = el('input',{type:'date',value:a.renews_on||''});
+  var terms = el('input',{type:'date',value:a.terms_accepted_on||''});
+  f.appendChild(el('span',{class:'eyebrow',text:'Package'}));
+  field('Package name', pkg).concat(field('Renews on', ren), field('Terms accepted on', terms)).forEach(function(n){ f.appendChild(n); });
+  f.appendChild(el('button',{class:'btn',type:'submit'},['Save package']));
+  f.addEventListener('submit', async function(e){
+    e.preventDefault();
+    var r = await sb.from('athletes').update({ package_name: pkg.value.trim() || null, renews_on: ren.value || null, terms_accepted_on: terms.value || null }).eq('id', a.id);
+    if (r.error) { note(f, 'Could not save: ' + r.error.message); return; }
+    a.package_name = pkg.value.trim() || null; a.renews_on = ren.value || null; a.terms_accepted_on = terms.value || null;
+    note(f, 'Saved.', true);
+  });
+  return f;
+}
+
+function renderCoachBilling(box, rows, refresh){
+  clear(box);
+  box.appendChild(el('span',{class:'eyebrow',text:'Invoices'}));
+  if (!rows.length) { box.appendChild(el('p',{class:'empty',text:'No invoices yet. Upload one below.'})); return; }
+  rows.forEach(function(r){
+    var line = el('div',{class:'inv'});
+    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500',text:r.title}), el('span',{class:'tiny',text:(r.invoice_number||'') + (r.paid_on ? ' · paid ' + fmtDate(r.paid_on) : r.receipt_doc_id ? ' · receipt filed' : '')}) ]));
+    line.appendChild(el('span',{class:'pill ' + (r.status === 'paid' ? 'paid' : 'due'),text: r.status === 'paid' ? 'Paid' : 'Due'}));
+    if (r.status !== 'paid') {
+      var d = el('input',{type:'date',value:todayISO(),'aria-label':'Date paid'});
+      var b = el('button',{class:'btn sm',type:'button'},['Mark paid']);
+      b.addEventListener('click', async function(){
+        b.disabled = true;
+        var u = await sb.from('documents').update({ paid_on: d.value || todayISO() }).eq('id', r.invoice_doc_id);
+        if (u.error) { b.disabled = false; note(line, u.error.message); return; }
+        refresh();
+      });
+      line.appendChild(d); line.appendChild(b);
+    } else if (r.paid_on) {
+      var undo = el('button',{class:'btn sm ghost',type:'button'},['Undo']);
+      undo.addEventListener('click', async function(){ undo.disabled = true; await sb.from('documents').update({ paid_on: null }).eq('id', r.invoice_doc_id); refresh(); });
+      line.appendChild(undo);
+    }
+    box.appendChild(line);
+  });
+}
+
+async function uploadFile(athleteId, file){
+  var safe = file.name.replace(/[^A-Za-z0-9._-]+/g,'_').slice(-80);
+  var path = athleteId + '/' + Date.now() + '-' + safe;
+  var r = await sb.storage.from(BUCKET).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+  if (r.error) throw r.error;
+  return path;
+}
+function fileType(name){ var m = /\.([A-Za-z0-9]+)$/.exec(name); return m ? m[1].toUpperCase() : null; }
+
+function uploadForm(a, refresh){
+  var f = el('form',{class:'card',novalidate:''});
+  var cat = el('select');
+  Object.keys(CAT_LABEL).forEach(function(k){ cat.appendChild(el('option',{value:k,text:CAT_LABEL[k]})); });
+  var title = el('input',{type:'text',placeholder:'e.g. Weekly review 30 Nov – 6 Dec'});
+  var date = el('input',{type:'date',value:todayISO()});
+  var invNo = el('input',{type:'text',placeholder:'e.g. INV-0042'});
+  var summary = el('textarea',{placeholder:'Shown on the athlete’s Home under "Latest weekly report"'});
+  var file = el('input',{type:'file',accept:'.pdf,.docx,.xlsx,.png,.jpg,.jpeg'});
+  var paid = el('input',{type:'date'});
+  f.appendChild(el('span',{class:'eyebrow',text:'Add a file'}));
+  var invWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Invoice number (pairs invoice and receipt)', invNo));
+  var paidWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Paid on (leave empty if not yet paid)', paid));
+  var sumWrap = el('div',{style:'display:flex;flex-direction:column;gap:6px'}, field('Summary for the athlete', summary));
+  field('Type', cat).concat(field('Title', title), field('Date', date)).forEach(function(n){ f.appendChild(n); });
+  f.appendChild(invWrap); f.appendChild(paidWrap); f.appendChild(sumWrap);
+  field('File', file).forEach(function(n){ f.appendChild(n); });
+  var sub = el('button',{class:'btn',type:'submit'},['Upload and share with athlete']);
+  f.appendChild(sub);
+  function sync(){ var v = cat.value; invWrap.hidden = !(v === 'invoice' || v === 'receipt'); paidWrap.hidden = v !== 'invoice'; sumWrap.hidden = v !== 'weekly_review'; }
+  cat.addEventListener('change', sync); sync();
+  f.addEventListener('submit', async function(e){
+    e.preventDefault();
+    if (!title.value.trim()) { note(f, 'Add a title.'); return; }
+    if (!file.files[0]) { note(f, 'Choose a file.'); return; }
+    if ((cat.value === 'invoice' || cat.value === 'receipt') && !invNo.value.trim()) { note(f, 'Add the invoice number so the receipt can match the invoice.'); return; }
+    sub.disabled = true; note(f, 'Uploading…', true);
+    try {
+      var path = await uploadFile(a.id, file.files[0]);
+      var row = { athlete_id: a.id, category: cat.value, title: title.value.trim(), doc_date: date.value || todayISO(), file_type: fileType(file.files[0].name), storage_path: path, published: true,
+        invoice_number: (cat.value === 'invoice' || cat.value === 'receipt') ? invNo.value.trim() : null,
+        summary: cat.value === 'weekly_review' ? (summary.value.trim() || null) : null,
+        paid_on: cat.value === 'invoice' ? (paid.value || null) : null };
+      var r = await sb.from('documents').insert(row);
+      if (r.error) { await sb.storage.from(BUCKET).remove([path]); throw r.error; }
+      f.reset(); date.value = todayISO(); sync();
+      note(f, 'Uploaded. ' + a.full_name.split(' ')[0] + ' can see it now.', true);
+      refresh();
+    } catch (err) { note(f, 'Upload failed: ' + (err.message || err)); }
+    sub.disabled = false;
+  });
+  return f;
+}
+
+function renderCoachDocs(box, a, docs, refresh){
+  clear(box);
+  var card = el('div',{class:'card'});
+  card.appendChild(el('span',{class:'eyebrow',text:'Shared files (' + docs.length + ')'}));
+  if (!docs.length) card.appendChild(el('p',{class:'empty',text:'Nothing shared yet.'}));
+  docs.forEach(function(d){
+    var line = el('div',{class:'inv'});
+    line.appendChild(el('span',{class:'t'},[ el('b',{style:'display:block;font-weight:500;overflow-wrap:anywhere',text:d.title}), el('span',{class:'tiny',text: CAT_LABEL[d.category] + ' · ' + fmtDate(d.doc_date) + (d.published ? '' : ' · hidden') + (d.storage_path ? '' : ' · no file')}) ]));
+    if (d.storage_path) {
+      var o = el('button',{class:'btn sm ghost',type:'button'},['Open']);
+      o.addEventListener('click', function(){ openDoc(d, o); });
+      line.appendChild(o);
+    } else {
+      var pick = el('input',{type:'file',accept:'.pdf,.docx,.xlsx,.png,.jpg,.jpeg',hidden:''});
+      var att = el('button',{class:'btn sm',type:'button'},['Attach file']);
+      att.addEventListener('click', function(){ pick.click(); });
+      pick.addEventListener('change', async function(){
+        if (!pick.files[0]) return;
+        att.disabled = true; att.textContent = 'Uploading…';
+        try {
+          var path = await uploadFile(a.id, pick.files[0]);
+          var u = await sb.from('documents').update({ storage_path: path, file_type: fileType(pick.files[0].name) }).eq('id', d.id);
+          if (u.error) throw u.error;
+          refresh();
+        } catch (err) { att.disabled = false; att.textContent = 'Attach file'; note(line, err.message || String(err)); }
+      });
+      line.appendChild(pick); line.appendChild(att);
+    }
+    var vis = el('button',{class:'btn sm ghost',type:'button'},[d.published ? 'Hide' : 'Show']);
+    vis.addEventListener('click', async function(){ vis.disabled = true; await sb.from('documents').update({ published: !d.published }).eq('id', d.id); refresh(); });
+    line.appendChild(vis);
+    var del = el('button',{class:'btn sm ghost',type:'button',style:'color:#ff8a98'},['Delete']);
+    var armed = false;
+    del.addEventListener('click', async function(){
+      if (!armed) { armed = true; del.textContent = 'Tap again to delete'; setTimeout(function(){ armed = false; del.textContent = 'Delete'; }, 4000); return; }
+      del.disabled = true;
+      if (d.storage_path) await sb.storage.from(BUCKET).remove([d.storage_path]);
+      var r = await sb.from('documents').delete().eq('id', d.id);
+      if (r.error) { del.disabled = false; note(line, r.error.message); return; }
+      refresh();
+    });
+    line.appendChild(del);
+    card.appendChild(line);
+  });
+  box.appendChild(card);
+}
 
 // ---------- BOOT ----------
 (async function boot(){
