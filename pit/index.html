@@ -543,7 +543,7 @@ function renderPackage(a){
   c.appendChild(el('span',{class:'eyebrow',text:'My package'}));
   c.appendChild(el('div',{class:'race-name',style:'font-size:18px',text: a.package_name || 'Coaching package'}));
   var g = el('div',{class:'grid2'});
-  g.appendChild(el('span',{class:'muted',text:'Renews'})); g.appendChild(el('span',{text: a.renews_on ? fmtDate(a.renews_on) : 'Not set'}));
+  g.appendChild(el('span',{class:'muted',text:'Renews'})); g.appendChild(el('span',{text: a.renews_on ? fmtDate(a.renews_on) : (/unlimited|lifetime/i.test(a.package_name||'') ? 'Lifetime' : 'Not set')}));
   g.appendChild(el('span',{class:'muted',text:'Terms'}));
   var waiver = (state.docs||[]).filter(function(d){ return d.category === 'onboarding' && /waiver|terms/i.test(d.title); })[0];
   var t = el('span',{text: a.terms_accepted_on ? 'Accepted ' + fmtDate(a.terms_accepted_on) : 'Not recorded'});
