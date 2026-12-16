@@ -40,6 +40,16 @@ h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1;lette
 .who .name{font-family:var(--display);font-weight:700;font-size:34px;line-height:1}
 .who .pkg{color:var(--t2);font-size:14px;margin-top:4px}
 .renew{text-align:right}
+.races{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.race{background:var(--navy-2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;min-width:0}
+.race.next{background:var(--navy-3);border-color:var(--blue)}
+.race .lbl{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--blue)}
+.race .rn{font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.race .rd{font-size:13px;color:var(--t2)}
+.race .wk{font-family:var(--display);font-weight:700;font-size:26px;line-height:1.1}
+.pri{font-family:var(--mono);font-size:10px;border:1px solid var(--line);border-radius:6px;padding:0 5px;margin-left:6px;color:var(--t2)}
+.cm.niggle{border-left-color:var(--red)}
+.cm.niggle .meta::after{content:' · possible niggle';color:var(--red);font-weight:600}
 .renew b{font-family:var(--display);font-size:26px;line-height:1;display:block}
 .renew span{font-size:13px;color:var(--t2)}
 .ok{color:var(--green)} .soon{color:var(--gold)} .over{color:var(--red)}
@@ -125,16 +135,18 @@ function boot(){
     sb.from('coach_checks').select('*').gte('check_date',from7).order('check_date',{ascending:false}),
     sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb,tss').gte('day',from6w).order('day'),
     sb.from('recovery_daily').select('athlete_id,day,sleep_hours,hrv_ms,rhr_bpm').gte('day',from7).order('day'),
-    sb.from('workouts_daily').select('*').gte('day',from3).lte('day',to2).order('day',{ascending:false}).order('idx')
+    sb.from('workouts_daily').select('*').gte('day',from3).lte('day',to2).order('day',{ascending:false}).order('idx'),
+    sb.from('races').select('athlete_id,name,race_date,priority').gte('race_date',iso(today())).order('race_date')
   ]).then(function(res){
     var err=res.find(function(r){return r.error});
     if(err){ if(/permission|JWT|denied/i.test(err.error.message)){show('v-login');$('lerr').textContent='This account is not a coach account.';return} throw err.error }
     if(!res[0].data.length){show('v-login');$('lerr').textContent='This account is not a coach account.';return}
-    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],wo:[]}});
+    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],wo:[],races:[]}});
     res[1].data.forEach(function(c){var d=DATA[c.athlete_id];if(d&&!d.check)d.check=c});
     res[2].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].fit.push(r)});
     res[3].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].rec.push(r)});
     res[4].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].wo.push(r)});
+    res[5].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].races.push(r)});
     var last=res[1].data[0]; $('asof').textContent = last ? 'Check · '+fmt(last.check_date,{weekday:'short',day:'numeric',month:'short'}) : 'No morning check yet';
     renderTabs(); var h=decodeURIComponent(location.hash.slice(1)); select((ATH.find(function(a){return a.display_name===h})||ATH[0]).id); show('v-board');
   }).catch(function(e){show('v-login');$('lerr').textContent=e.message||String(e)});
@@ -159,12 +171,21 @@ function render(a){var d=DATA[a.id], p=$('panel'); p.textContent='';
     rn=el('div',{cls:'renew'},[el('b',{cls:cls,text:n<0?Math.abs(n)+' days overdue':n===0?'Today':n+' days'}),el('span',{text:'Membership renews '+fmt(a.renews_on,{day:'numeric',month:'short',year:'numeric'})})])}
   else rn=el('div',{cls:'renew'},[el('b',{cls:'muted',text:'—'}),el('span',{text:'No renewal date'})]);
   p.appendChild(el('div',{cls:'who'},[el('div',{},[el('div',{cls:'name',text:a.full_name}),el('div',{cls:'pkg',text:a.package_name||''})]),rn]));
+  p.appendChild(racesBox(d));
   var g=el('div',{cls:'grid'}); p.appendChild(g);
   g.appendChild(checkCard(d)); g.appendChild(yesterdayCard(d));
   g.appendChild(fitnessCard(d)); g.appendChild(recoveryCard(d));
   g.appendChild(commentsCard(d));
 }
 
+function racesBox(d){var box=el('div',{cls:'races'});
+  [0,1].forEach(function(i){var r=d.races[i], lbl=i?'Second race':'Next race';
+    if(!r){box.appendChild(el('div',{cls:'race'},[el('div',{cls:'lbl',text:lbl}),el('div',{cls:'rd',text:'None in TrainingPeaks'})]));return}
+    var n=daysTo(r.race_date), wk=n>=14?Math.floor(n/7)+' wks':n+' days';
+    box.appendChild(el('div',{cls:'race'+(i?'':' next')},[el('div',{cls:'lbl',text:lbl}),el('div',{cls:'wk',text:n===0?'Race day':wk}),
+      el('div',{cls:'rn'},[r.name||'Race',r.priority?el('span',{cls:'pri',text:r.priority}):null]),el('div',{cls:'rd',text:fmt(r.race_date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})})]))});
+  return box}
+var NIGGLE=/\b(pain|painful|sore|soreness|tight|ache|aching|hurt|hurts|injur|niggle|strain|cramp|swollen|sick|ill|fever|cold|flu|dolor|male)/i;
 function checkCard(d){var c=d.check, card=el('div',{cls:'card span2'});
   card.appendChild(el('h2',{},['Morning check',el('small',{text:c?fmt(c.check_date,{weekday:'short',day:'numeric',month:'short'}):''})]));
   if(!c){card.appendChild(el('p',{cls:'muted',text:'Not checked yet. The 08:00 morning check fills this in.'}));return card}
@@ -230,7 +251,7 @@ function commentsCard(d){var card=el('div',{cls:'card span2'}), t=iso(today());
   if(!ws.length){card.appendChild(el('p',{cls:'muted',text:'No athlete comments in the last three days.'}));return card}
   var lastDay=null;
   ws.forEach(function(w){ if(w.day!==lastDay){card.appendChild(el('div',{cls:'day',text:fmt(w.day,{weekday:'long',day:'numeric',month:'short'})}));lastDay=w.day}
-    card.appendChild(el('div',{cls:'cm'},[el('div',{cls:'meta',text:[w.sport,w.title].filter(Boolean).join(' · ')+(ST[w.status]?' · '+ST[w.status][0]:'')}),el('div',{text:w.athlete_comment})]))});
+    card.appendChild(el('div',{cls:'cm'+(NIGGLE.test(w.athlete_comment)?' niggle':'')},[el('div',{cls:'meta',text:[w.sport,w.title].filter(Boolean).join(' · ')+(ST[w.status]?' · '+ST[w.status][0]:'')}),el('div',{text:w.athlete_comment})]))});
   return card}
 </script>
 </body>
