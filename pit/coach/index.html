@@ -95,6 +95,8 @@ input{height:50px;border-radius:12px;border:1px solid var(--line);background:var
   <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
   <button class="btn" type="submit">Sign in</button>
   <div id="lerr" class="err"></div>
+  <button id="fg" type="button" class="ghost" style="align-self:center;margin-top:6px">Forgot password?</button>
+  <div id="fmsg" class="muted" style="text-align:center"></div>
 </form>
 
 <div id="v-board" hidden>
@@ -124,7 +126,12 @@ var ATH=[], DATA={}, CUR=null;
 
 sb.auth.getSession().then(function(r){ r.data.session ? boot() : show('v-login') });
 $('v-login').addEventListener('submit',function(e){e.preventDefault();$('lerr').textContent='';
-  sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){ if(r.error){$('lerr').textContent=r.error.message}else boot() })});
+  sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value}).then(function(r){ if(r.error){$('lerr').textContent=/invalid/i.test(r.error.message)?'Email or password not recognised. Check the email is poweredbycoachtc@gmail.com.':r.error.message}else boot() })});
+$('fg').onclick=function(){var em=$('em').value.trim(); if(!em){$('lerr').textContent='Type your coach email first, then tap Forgot password.';return}
+  $('lerr').textContent=''; $('fmsg').textContent='Sending…';
+  sb.auth.resetPasswordForEmail(em,{redirectTo:'https://poweredbycoachtc.com/pit/'}).then(function(r){
+    $('fmsg').textContent = r.error ? '' : 'Reset email sent to '+em+'. Open the newest one, set the new password, then come back here.';
+    if(r.error)$('lerr').textContent=/rate/i.test(r.error.message)?'Too many emails just now. Wait a minute and try again.':r.error.message})};
 $('out').onclick=function(){sb.auth.signOut().then(function(){show('v-login')})};
 
 function boot(){
