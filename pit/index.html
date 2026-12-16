@@ -376,7 +376,7 @@ var state = {};
 async function enterApp(session){
   if (!session) { show('login'); return; }
   var co = await sb.from('coaches').select('user_id').eq('user_id', session.user.id).maybeSingle();
-  if (co.data) { enterCoach(); return; }
+  if (co.data) { location.replace('coach/'); return; } // coach view removed 16 Dec 2026: coaches go to the Coach Board
   show('app'); tab('home');
   ['race-card','fit-card','report-card','rec-card','pkg-card','bill-card'].forEach(function(id){ clear($(id)).appendChild(el('div',{class:'spin'})); });
   var user = session.user;
