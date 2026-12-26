@@ -156,19 +156,24 @@ function boot(){
     res[4].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].wo.push(r)});
     res[5].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].races.push(r)});
     var last=res[1].data[0]; $('asof').textContent = last ? 'Check · '+fmt(last.check_date,{weekday:'short',day:'numeric',month:'short'}) : 'No morning check yet';
-    renderTabs(); var h=decodeURIComponent(location.hash.slice(1)); select((ATH.find(function(a){return a.display_name===h})||ATH[0]).id); show('v-board');
+    renderTabs(); select((fromHash()||ATH[0]).id); show('v-board');
   }).catch(function(e){show('v-login');$('lerr').textContent=e.message||String(e)});
 }
 
 function level(a){var c=DATA[a.id].check; if(!c)return 'none'; var f=c.flags||[];
   if(f.some(function(x){return x.level==='bad'}))return 'bad'; if(f.some(function(x){return x.level!=='good'}))return 'warn'; return ''}
+// name of an athlete in the link: "Raed", or "Waleed A" where two share a first name (the iPhone widget links this way)
+function linkName(a){return a.display_name + (ATH.filter(function(b){return b.display_name===a.display_name}).length>1 ? ' '+a.full_name.split(' ').pop().charAt(0) : '')}
+function fromHash(){var h; try{h=decodeURIComponent(location.hash.slice(1))}catch(e){h=''}
+  return ATH.find(function(a){return linkName(a)===h})||ATH.find(function(a){return a.display_name===h})}
+window.addEventListener('hashchange',function(){var a=ATH.length&&fromHash(); if(a&&a.id!==CUR)select(a.id)});
 function renderTabs(){var t=$('tabs');t.textContent='';
   ATH.forEach(function(a){
     var name = a.display_name + (ATH.filter(function(b){return b.display_name===a.display_name}).length>1 ? ' '+a.full_name.split(' ').pop().charAt(0)+'.' : '');
     var b=el('button',{cls:'tab',role:'tab',type:'button','aria-selected':String(a.id===CUR),'data-id':a.id},[el('i',{cls:'dot '+level(a)}),name]);
     b.onclick=function(){select(a.id)}; t.appendChild(b)})}
 function select(id){CUR=id;var a=ATH.find(function(x){return x.id===id});
-  history.replaceState(null,'','#'+encodeURIComponent(a.display_name));
+  history.replaceState(null,'','#'+encodeURIComponent(linkName(a)));
   Array.prototype.forEach.call($('tabs').children,function(b){b.setAttribute('aria-selected',String(b.dataset.id===id)); if(b.dataset.id===id)b.scrollIntoView({inline:'center',block:'nearest'})});
   render(a); window.scrollTo(0,0)}
 
