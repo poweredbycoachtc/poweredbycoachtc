@@ -239,18 +239,19 @@ function fitnessCard(d){var card=el('div',{cls:'card'}), f=d.fit;
 function kpi(l,v,c,prev){var dv=Math.round(v)-Math.round(prev);return el('div',{cls:'kpi'},[el('b',{style:'color:'+c,text:String(Math.round(v))}),el('span',{text:l+' '+(dv>=0?'+':'')+dv})])}
 
 function recoveryCard(d){var card=el('div',{cls:'card'}), r=d.rec;
-  card.appendChild(el('h2',{},['Sleep & HRV',el('small',{text:'last 7 days'})]));
-  if(!r.length){card.appendChild(el('p',{cls:'muted',text:'No sleep or HRV data from the device.'}));return card}
-  var hasH=r.some(function(x){return x.hrv_ms}), hasS=r.some(function(x){return x.sleep_hours});
+  card.appendChild(el('h2',{},['Sleep, HRV & RHR',el('small',{text:'last 7 days'})]));
+  if(!r.length){card.appendChild(el('p',{cls:'muted',text:'No sleep, HRV or resting HR data from the device.'}));return card}
+  var hasH=r.some(function(x){return x.hrv_ms}), hasS=r.some(function(x){return x.sleep_hours}), hasR=r.some(function(x){return x.rhr_bpm});
   function avg(k){var a=r.filter(function(x){return x[k]!=null});return a.length?a.reduce(function(s,x){return s+ +x[k]},0)/a.length:null}
   var ah=avg('hrv_ms'), as=avg('sleep_hours'), ar=avg('rhr_bpm');
   card.appendChild(el('div',{cls:'kpis'},[hasS?el('div',{cls:'kpi'},[el('b',{text:as.toFixed(1)+'h'}),el('span',{text:'Avg sleep'})]):null,hasH?el('div',{cls:'kpi'},[el('b',{style:'color:var(--green)',text:Math.round(ah)+' ms'}),el('span',{text:'Avg HRV'})]):null,ar?el('div',{cls:'kpi'},[el('b',{text:Math.round(ar)}),el('span',{text:'Avg resting HR'})]):null]));
-  function bars(k,color,label,fmtv,lowFn){var mx=Math.max.apply(null,r.map(function(x){return +x[k]||0}))||1, box=el('div',{cls:'bars'});
-    r.forEach(function(x){var v=+x[k]||0, low=v&&lowFn(v);box.appendChild(el('div',{cls:'bar'},[el('em',{text:v?fmtv(v):''}),el('div',{style:'height:'+Math.max(4,v/mx*80)+'px;background:'+(v?(low?'var(--gold)':color):'var(--navy-3)')}),fmt(x.day,{weekday:'narrow'})]))});
+  function bars(k,color,label,fmtv,lowFn,fl){fl=fl||0;var mx=Math.max.apply(null,r.map(function(x){return +x[k]||0}))||1, box=el('div',{cls:'bars'});
+    r.forEach(function(x){var v=+x[k]||0, low=v&&lowFn(v);box.appendChild(el('div',{cls:'bar'},[el('em',{text:v?fmtv(v):''}),el('div',{style:'height:'+Math.max(4,(v-fl)/((mx-fl)||1)*80)+'px;background:'+(v?(low?'var(--gold)':color):'var(--navy-3)')}),fmt(x.day,{weekday:'narrow'})]))});
     return [el('div',{cls:'day',text:label}),box]}
   if(hasS)bars('sleep_hours','var(--blue)','Sleep',function(v){return v.toFixed(1)},function(v){return v<7}).forEach(function(n){card.appendChild(n)});
   if(hasH)bars('hrv_ms','var(--green)','HRV',function(v){return Math.round(v)},function(v){return v<ah*.9}).forEach(function(n){card.appendChild(n)});
-  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, or HRV more than 10% under the week\'s average.'}));
+  if(hasR)bars('rhr_bpm','var(--pink)','Resting HR (bpm)',function(v){return Math.round(v)},function(v){return v>ar+3},Math.min.apply(null,r.filter(function(x){return x.rhr_bpm}).map(function(x){return +x.rhr_bpm}))-6).forEach(function(n){card.appendChild(n)});
+  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, HRV more than 10% under the week\'s average, or resting HR more than 3 bpm over it.'}));
   return card}
 
 function commentsCard(d){var card=el('div',{cls:'card span2'}), t=iso(today());
