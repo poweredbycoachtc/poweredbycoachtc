@@ -250,10 +250,34 @@ function recoveryCard(d){var card=el('div',{cls:'card'}), r=d.rec;
     return [el('div',{cls:'day',text:label}),box]}
   if(hasS)bars('sleep_hours','var(--blue)','Sleep',function(v){return v.toFixed(1)},function(v){return v<7}).forEach(function(n){card.appendChild(n)});
   if(hasH)bars('hrv_ms','var(--green)','HRV',function(v){return Math.round(v)},function(v){return v<ah*.9}).forEach(function(n){card.appendChild(n)});
-  if(hasR)bars('rhr_bpm','var(--pink)','Resting HR (bpm)',function(v){return Math.round(v)},function(v){return v>ar+3},Math.min.apply(null,r.filter(function(x){return x.rhr_bpm}).map(function(x){return +x.rhr_bpm}))-6).forEach(function(n){card.appendChild(n)});
-  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, HRV more than 10% under the week\'s average, or resting HR more than 3 bpm over it.'}));
+  if(hasR){card.appendChild(el('div',{cls:'day',text:'Resting HR (bpm)'}));card.appendChild(rhrChart(r));}
+  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, or HRV more than 10% under the week\'s average. RHR line = 3-day median: orange rising, green falling.'}));
   return card}
 
+
+function rhrChart(rows){
+  var d=rows.filter(function(x){return x.rhr_bpm!=null}).map(function(x){return {day:x.day,v:+x.rhr_bpm}});
+  var n=d.length, v=d.map(function(x){return x.v});
+  var med=v.map(function(_,i){var w=v.slice(Math.max(0,i-1),i+2).sort(function(a,b){return a-b});return w.length%2?w[(w.length-1)/2]:(w[0]+w[1])/2});
+  var W=340,tp=14,bot=130,lo=Math.min.apply(null,v)-6,hi=Math.max.apply(null,v); if(hi===lo)hi=lo+1;
+  var bw=W/Math.max(n,1), Y=function(x){return bot-(x-lo)/(hi-lo)*(bot-tp)}, X=function(i){return bw*i+bw/2};
+  var ns='http://www.w3.org/2000/svg', s=document.createElementNS(ns,'svg'); s.setAttribute('viewBox','0 0 '+W+' 152'); s.setAttribute('role','img');
+  s.setAttribute('aria-label','Resting heart rate: '+v.map(Math.round).join(', ')+' bpm, with 3-day median trend');
+  var defs=document.createElementNS(ns,'defs'); s.appendChild(defs);
+  function mk(t,a,p){var e=document.createElementNS(ns,t);for(var k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e}
+  var bwid=Math.min(bw*0.64,40);
+  d.forEach(function(x,i){mk('rect',{x:X(i)-bwid/2,y:Y(x.v),width:bwid,height:bot-Y(x.v),rx:4,fill:'#5a6f8e'});
+    var t=mk('text',{x:X(i),y:bot-8,'text-anchor':'middle','font-size':12,fill:'#e6edf7'});t.textContent=Math.round(x.v);
+    var l=mk('text',{x:X(i),y:bot+16,'text-anchor':'middle','font-size':11,fill:'#6d87ab'});l.textContent=fmt(x.day,{weekday:'narrow'});});
+  if(n>=2){var UP='#f47230',DN='#3ccb8c';
+    var col=med.map(function(m,i){var dd=med[Math.min(n-1,i+1)]-med[Math.max(0,i-1)];return dd>0?UP:dd<0?DN:null});
+    for(var i=0;i<n;i++){if(!col[i]){var j=i;while(j<n&&!col[j])j++;col[i]=col[j]||col[i-1]||'#9db6d9'}}
+    var uid='rg'+Math.random().toString(36).slice(2,7);
+    for(var i=0;i<n-1;i++){var g=mk('linearGradient',{id:uid+i,gradientUnits:'userSpaceOnUse',x1:X(i),y1:0,x2:X(i+1),y2:0},defs);
+      mk('stop',{offset:'0','stop-color':col[i]},g);mk('stop',{offset:'1','stop-color':col[i+1]},g);
+      mk('line',{x1:X(i),y1:Y(med[i]),x2:X(i+1),y2:Y(med[i+1]),stroke:'url(#'+uid+i+')','stroke-width':3,'stroke-linecap':'round'});}
+    med.forEach(function(m,i){mk('circle',{cx:X(i),cy:Y(m),r:4,fill:col[i],stroke:'#101f38','stroke-width':2})});}
+  return s}
 function commentsCard(d){var card=el('div',{cls:'card span2'}), t=iso(today());
   var ws=d.wo.filter(function(w){return w.day<=t && w.athlete_comment}).sort(function(a,b){return a.day<b.day?1:a.day>b.day?-1:a.idx-b.idx}).slice(0,6);
   card.appendChild(el('h2',{},['Athlete comments',el('small',{text:'latest workouts'})]));
