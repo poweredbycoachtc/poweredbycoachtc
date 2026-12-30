@@ -137,22 +137,22 @@ $('out').onclick=function(){sb.auth.signOut().then(function(){show('v-login')})}
 
 function boot(){
   show('v-loading');
-  var from6w=iso(addDays(today(),-42)), from7=iso(addDays(today(),-7)), from3=iso(addDays(today(),-7)), to2=iso(addDays(today(),1));
+  var from6w=iso(addDays(today(),-42)), from7=iso(addDays(today(),-7)), from28=iso(addDays(today(),-28)), from3=iso(addDays(today(),-7)), to2=iso(addDays(today(),1));
   Promise.all([
     sb.from('athletes').select('id,display_name,full_name,package_name,renews_on').eq('on_coach_board',true).order('display_name'),
     sb.from('coach_checks').select('*').gte('check_date',from7).order('check_date',{ascending:false}),
     sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb,tss').gte('day',from6w).order('day'),
-    sb.from('recovery_daily').select('athlete_id,day,sleep_hours,hrv_ms,rhr_bpm').gte('day',from7).order('day'),
+    sb.from('recovery_daily').select('athlete_id,day,sleep_hours,hrv_ms,rhr_bpm').gte('day',from28).order('day'),
     sb.from('workouts_daily').select('*').gte('day',from3).lte('day',to2).order('day',{ascending:false}).order('idx'),
     sb.from('races').select('athlete_id,name,race_date,priority').gte('race_date',iso(today())).order('race_date')
   ]).then(function(res){
     var err=res.find(function(r){return r.error});
     if(err){ if(/permission|JWT|denied/i.test(err.error.message)){show('v-login');$('lerr').textContent='This account is not a coach account.';return} throw err.error }
     if(!res[0].data.length){show('v-login');$('lerr').textContent='This account is not a coach account.';return}
-    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],wo:[],races:[]}});
+    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],rhr28:[],wo:[],races:[]}});
     res[1].data.forEach(function(c){var d=DATA[c.athlete_id];if(d&&!d.check)d.check=c});
     res[2].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].fit.push(r)});
-    res[3].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].rec.push(r)});
+    res[3].data.forEach(function(r){var d=DATA[r.athlete_id];if(!d)return; if(r.rhr_bpm!=null)d.rhr28.push(+r.rhr_bpm); if(r.day>=from7)d.rec.push(r)});
     res[4].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].wo.push(r)});
     res[5].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].races.push(r)});
     var last=res[1].data[0]; $('asof').textContent = last ? 'Check · '+fmt(last.check_date,{weekday:'short',day:'numeric',month:'short'}) : 'No morning check yet';
@@ -255,33 +255,35 @@ function recoveryCard(d){var card=el('div',{cls:'card'}), r=d.rec;
     return [el('div',{cls:'day',text:label}),box]}
   if(hasS)bars('sleep_hours','var(--blue)','Sleep',function(v){return v.toFixed(1)},function(v){return v<7}).forEach(function(n){card.appendChild(n)});
   if(hasH)bars('hrv_ms','var(--green)','HRV',function(v){return Math.round(v)},function(v){return v<ah*.9}).forEach(function(n){card.appendChild(n)});
-  if(hasR){card.appendChild(el('div',{cls:'day',text:'Resting HR (bpm)'}));card.appendChild(rhrChart(r));}
-  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, or HRV more than 10% under the week\'s average. RHR line = 3-day median: orange rising, green falling.'}));
+  if(hasR){card.appendChild(el('div',{cls:'day',text:'Resting HR (bpm)'}));var usual=usualRhr(d.rhr28);card.appendChild(rhrChart(r,usual));}
+  card.appendChild(el('p',{cls:'muted',style:'margin-top:8px',text:'Gold = under 7 h sleep, or HRV more than 10% under the week\'s average. '+(usual!=null?'Resting HR line, against this athlete\'s usual '+Math.round(usual)+' bpm (dashed, 28-day median): green up to +'+(RHR_ORANGE-1)+', orange from +'+RHR_ORANGE+', red from +'+RHR_RED+'.':'')}));
   return card}
 
 
-function rhrChart(rows){
+// resting HR is judged by height, never by direction: high is worse. Beats above the athlete's own 28-day median.
+var RHR_ORANGE=4, RHR_RED=7;
+function usualRhr(a){if(a.length<3)return null;var w=a.slice().sort(function(x,y){return x-y}),m=w.length>>1;return w.length%2?w[m]:(w[m-1]+w[m])/2}
+function rhrColor(v,usual){if(usual==null)return '#9db6d9';var up=Math.round(v)-Math.round(usual);return up>=RHR_RED?'#e8334a':up>=RHR_ORANGE?'#f4902f':'#3ccb8c'}
+function rhrChart(rows,usual){
   var d=rows.filter(function(x){return x.rhr_bpm!=null}).map(function(x){return {day:x.day,v:+x.rhr_bpm}});
   var n=d.length, v=d.map(function(x){return x.v});
-  var med=v.map(function(_,i){var w=v.slice(Math.max(0,i-1),i+2).sort(function(a,b){return a-b});return w.length%2?w[(w.length-1)/2]:(w[0]+w[1])/2});
   var W=340,tp=14,bot=130,lo=Math.min.apply(null,v)-6,hi=Math.max.apply(null,v); if(hi===lo)hi=lo+1;
   var bw=W/Math.max(n,1), Y=function(x){return bot-(x-lo)/(hi-lo)*(bot-tp)}, X=function(i){return bw*i+bw/2};
   var ns='http://www.w3.org/2000/svg', s=document.createElementNS(ns,'svg'); s.setAttribute('viewBox','0 0 '+W+' 152'); s.setAttribute('role','img');
-  s.setAttribute('aria-label','Resting heart rate: '+v.map(Math.round).join(', ')+' bpm, with 3-day median trend');
+  s.setAttribute('aria-label','Resting heart rate: '+v.map(Math.round).join(', ')+' bpm'+(usual!=null?', usual '+Math.round(usual):''));
   var defs=document.createElementNS(ns,'defs'); s.appendChild(defs);
   function mk(t,a,p){var e=document.createElementNS(ns,t);for(var k in a)e.setAttribute(k,a[k]);(p||s).appendChild(e);return e}
   var bwid=Math.min(bw*0.64,40);
   d.forEach(function(x,i){mk('rect',{x:X(i)-bwid/2,y:Y(x.v),width:bwid,height:bot-Y(x.v),rx:4,fill:'#5a6f8e'});
     var t=mk('text',{x:X(i),y:bot-8,'text-anchor':'middle','font-size':12,fill:'#e6edf7'});t.textContent=Math.round(x.v);
     var l=mk('text',{x:X(i),y:bot+16,'text-anchor':'middle','font-size':11,fill:'#6d87ab'});l.textContent=fmt(x.day,{weekday:'narrow'});});
-  if(n>=2){var UP='#f47230',DN='#3ccb8c';
-    var col=med.map(function(m,i){var dd=med[Math.min(n-1,i+1)]-med[Math.max(0,i-1)];return dd>0?UP:dd<0?DN:null});
-    for(var i=0;i<n;i++){if(!col[i]){var j=i;while(j<n&&!col[j])j++;col[i]=col[j]||col[i-1]||'#9db6d9'}}
-    var uid='rg'+Math.random().toString(36).slice(2,7);
-    for(var i=0;i<n-1;i++){var g=mk('linearGradient',{id:uid+i,gradientUnits:'userSpaceOnUse',x1:X(i),y1:0,x2:X(i+1),y2:0},defs);
-      mk('stop',{offset:'0','stop-color':col[i]},g);mk('stop',{offset:'1','stop-color':col[i+1]},g);
-      mk('line',{x1:X(i),y1:Y(med[i]),x2:X(i+1),y2:Y(med[i+1]),stroke:'url(#'+uid+i+')','stroke-width':3,'stroke-linecap':'round'});}
-    med.forEach(function(m,i){mk('circle',{cx:X(i),cy:Y(m),r:4,fill:col[i],stroke:'#101f38','stroke-width':2})});}
+  if(usual!=null&&usual>lo&&usual<=hi)mk('line',{x1:0,y1:Y(usual),x2:W,y2:Y(usual),stroke:'#9db6d9','stroke-width':1,'stroke-dasharray':'4 4',opacity:.7});
+  // one gradient by height, so a climb runs green, orange, red and the way down runs back
+  var stroke='#9db6d9';
+  if(usual!=null){stroke='url(#rhrg)';var u=Math.round(usual),g=mk('linearGradient',{id:'rhrg',gradientUnits:'userSpaceOnUse',x1:0,y1:Y(u+RHR_ORANGE-1),x2:0,y2:Y(u+RHR_RED)},defs);
+    mk('stop',{offset:'0','stop-color':'#3ccb8c'},g);mk('stop',{offset:'0.4','stop-color':'#f4902f'},g);mk('stop',{offset:'0.75','stop-color':'#f4902f'},g);mk('stop',{offset:'1','stop-color':'#e8334a'},g)}
+  if(n>=2)mk('path',{d:v.map(function(m,i){return (i?'L':'M')+X(i).toFixed(1)+' '+Y(m).toFixed(1)}).join(''),fill:'none',stroke:stroke,'stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'});
+  v.forEach(function(m,i){mk('circle',{cx:X(i),cy:Y(m),r:5,fill:rhrColor(m,usual),stroke:'#101f38','stroke-width':2})});
   return s}
 function commentsCard(d){var card=el('div',{cls:'card span2'}), t=iso(today());
   var ws=d.wo.filter(function(w){return w.day<=t && w.athlete_comment}).sort(function(a,b){return a.day<b.day?1:a.day>b.day?-1:a.idx-b.idx}).slice(0,6);
