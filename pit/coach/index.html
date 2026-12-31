@@ -66,6 +66,12 @@ h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1;lette
 .wo .nums{grid-column:2/4;font-size:13px;color:var(--t2)}
 .cm{border-left:3px solid var(--blue);padding:8px 12px;margin:10px 0 2px;background:var(--navy-3);border-radius:0 10px 10px 0}
 .cmh{font-size:13px;color:var(--t2);margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:baseline}.cmh b{color:var(--t1)}.cmh .sp2{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--blue);text-transform:uppercase}.cmh .st{margin-left:auto;font-size:12px}
+.wc{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--navy-3);margin-top:8px;border-left:3px solid var(--blue)}
+.wc.pain{border-left-color:var(--red)} .wc.ask{border-left-color:var(--gold)}
+.wc .wt{min-width:0;overflow-wrap:anywhere} .wc .wk2{font-size:13px;color:var(--t2);margin-bottom:2px}
+.wc.done{border-left-color:var(--green)} .wc.done .wt{opacity:.55}
+.ans{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--blue);color:#06101f;font-weight:600;font-size:14px}
+.ans.undo{background:none;border:1px solid var(--line);color:var(--t2)} .ans:disabled{opacity:.5}
 .cm .meta{font-size:12px;color:var(--t3);margin-bottom:3px}
 .day{font-family:var(--mono);font-size:11px;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase;margin-top:14px}
 .day:first-child{margin-top:0}
@@ -144,23 +150,29 @@ function boot(){
     sb.from('fitness_daily').select('athlete_id,day,ctl,atl,tsb,tss').gte('day',from6w).order('day'),
     sb.from('recovery_daily').select('athlete_id,day,sleep_hours,hrv_ms,rhr_bpm').gte('day',from28).order('day'),
     sb.from('workouts_daily').select('*').gte('day',from3).lte('day',to2).order('day',{ascending:false}).order('idx'),
-    sb.from('races').select('athlete_id,name,race_date,priority').gte('race_date',iso(today())).order('race_date')
+    sb.from('races').select('athlete_id,name,race_date,priority').gte('race_date',iso(today())).order('race_date'),
+    sb.from('waiting_comments').select('athlete_id,ord,kind,comment_date,note,note_key,answered_at').order('ord')
   ]).then(function(res){
-    var err=res.find(function(r){return r.error});
+    var err=res.slice(0,6).find(function(r){return r.error});
     if(err){ if(/permission|JWT|denied/i.test(err.error.message)){show('v-login');$('lerr').textContent='This account is not a coach account.';return} throw err.error }
     if(!res[0].data.length){show('v-login');$('lerr').textContent='This account is not a coach account.';return}
-    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],rhr28:[],wo:[],races:[]}});
+    ATH=res[0].data; ATH.forEach(function(a){DATA[a.id]={check:null,fit:[],rec:[],rhr28:[],wo:[],races:[],wait:res[6].error?null:[]}});
     res[1].data.forEach(function(c){var d=DATA[c.athlete_id];if(d&&!d.check)d.check=c});
     res[2].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].fit.push(r)});
     res[3].data.forEach(function(r){var d=DATA[r.athlete_id];if(!d)return; if(r.rhr_bpm!=null)d.rhr28.push(+r.rhr_bpm); if(r.day>=from7)d.rec.push(r)});
     res[4].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].wo.push(r)});
     res[5].data.forEach(function(r){DATA[r.athlete_id]&&DATA[r.athlete_id].races.push(r)});
+    (res[6].data||[]).forEach(function(w){DATA[w.athlete_id]&&DATA[w.athlete_id].wait.push(w)});
     var last=res[1].data[0]; $('asof').textContent = last ? 'Check · '+fmt(last.check_date,{weekday:'short',day:'numeric',month:'short'}) : 'No morning check yet';
     renderTabs(); select((fromHash()||ATH[0]).id); show('v-board');
   }).catch(function(e){show('v-login');$('lerr').textContent=e.message||String(e)});
 }
 
-function level(a){var c=DATA[a.id].check; if(!c)return 'none'; var f=c.flags||[];
+// flags of the check without the waiting comments, which have their own card (all flags if that list could not be read)
+function plainFlags(d){var f=(d.check&&d.check.flags)||[]; return d.wait?f.filter(function(x){return !/^WAITING /.test(x.text||'')}):f}
+function waitLevel(w){return w.kind==='PAIN/ILLNESS'?'bad':w.kind==='FEEDBACK'?'good':'warn'}
+function level(a){var d=DATA[a.id]; if(!d.check)return 'none';
+  var f=plainFlags(d).concat((d.wait||[]).filter(function(w){return !w.answered_at}).map(function(w){return {level:waitLevel(w)}}));
   if(f.some(function(x){return x.level==='bad'}))return 'bad'; if(f.some(function(x){return x.level!=='good'}))return 'warn'; return ''}
 // name of an athlete in the link: "Raed", or "Waleed A" where two share a first name (the iPhone widget links this way)
 function linkName(a){return a.display_name + (ATH.filter(function(b){return b.display_name===a.display_name}).length>1 ? ' '+a.full_name.split(' ').pop().charAt(0) : '')}
@@ -186,6 +198,7 @@ function render(a){var d=DATA[a.id], p=$('panel'); p.textContent='';
   p.appendChild(el('div',{cls:'who'},[el('div',{},[el('div',{cls:'name',text:a.full_name}),el('div',{cls:'pkg',text:a.package_name||''})]),rn]));
   p.appendChild(racesBox(d));
   var g=el('div',{cls:'grid'}); p.appendChild(g);
+  var wc=waitingCard(a,d); if(wc)g.appendChild(wc);
   g.appendChild(checkCard(d)); g.appendChild(yesterdayCard(d));
   g.appendChild(fitnessCard(d)); g.appendChild(recoveryCard(d));
   g.appendChild(commentsCard(d));
@@ -198,6 +211,23 @@ function racesBox(d){var box=el('div',{cls:'races'});
     box.appendChild(el('div',{cls:'race'+(i?'':' next')},[el('div',{cls:'lbl',text:lbl}),el('div',{cls:'wk',text:n===0?'Race day':wk}),
       el('div',{cls:'rn'},[r.name||'Race',r.priority?el('span',{cls:'pri',text:r.priority}):null]),el('div',{cls:'rd',text:fmt(r.race_date,{weekday:'short',day:'numeric',month:'short',year:'numeric'})})]))});
   return box}
+// comments waiting for TC. "Answered" is saved in the database, so the widget, the daily check and the brief can read it
+var KIND={'PAIN/ILLNESS':'Pain or illness','QUESTION':'Question','PLAN REQUEST':'Plan request','LOGISTICS':'Logistics','FEEDBACK':'Feedback'};
+function waitingCard(a,d){if(!d.wait||!d.wait.length)return null;
+  var open=d.wait.filter(function(w){return !w.answered_at}).length, card=el('div',{cls:'card span2',id:'waiting'});
+  card.appendChild(el('h2',{},['Comments to answer',el('small',{text:open?open+' waiting':'All answered'})]));
+  var msg=el('div',{cls:'err',role:'status'});
+  d.wait.slice().sort(function(x,y){return !!x.answered_at-!!y.answered_at||x.ord-y.ord}).forEach(function(w){var done=!!w.answered_at, lv=waitLevel(w);
+    var b=el('button',{cls:'ans'+(done?' undo':''),type:'button',text:done?'Undo':'Mark answered','aria-label':(done?'Undo answered: ':'Mark as answered: ')+w.note});
+    b.onclick=function(){b.disabled=true;msg.textContent='';setAnswered(w,!done).then(function(){renderTabs(); if(CUR===a.id){var y=window.scrollY;render(a);window.scrollTo(0,y)}})
+      .catch(function(){b.disabled=false;msg.textContent='Not saved. Check the connection and tap again.'})};
+    card.appendChild(el('div',{cls:'wc '+(done?'done':lv==='bad'?'pain':lv==='warn'?'ask':'')},[
+      el('div',{cls:'wt'},[el('div',{cls:'wk2',text:(KIND[w.kind]||w.kind)+' · '+fmt(w.comment_date)+(done?' · answered':'')}),el('div',{text:w.note})]),b]))});
+  card.appendChild(msg); return card}
+function setAnswered(w,on){var at=new Date().toISOString(), t=sb.from('comment_answers');
+  var q=on?t.upsert({athlete_id:w.athlete_id,comment_date:w.comment_date,kind:w.kind,note_key:w.note_key,note:w.note,answered_at:at})
+    :t.delete().match({athlete_id:w.athlete_id,comment_date:w.comment_date,kind:w.kind,note_key:w.note_key});
+  return Promise.resolve(q.select('athlete_id')).then(function(r){if(r.error)throw r.error; if(!r.data||!r.data.length)throw new Error('nothing saved'); w.answered_at=on?at:null})}
 var NIGGLE=/\b(pain|painful|sore|soreness|tight|ache|aching|hurt|hurts|injur|niggle|strain|cramp|swollen|sick|ill|fever|cold|flu|dolor|male)/i;
 function checkCard(d){var c=d.check, card=el('div',{cls:'card span2'});
   card.appendChild(el('h2',{},['Morning check',el('small',{text:c?fmt(c.check_date,{weekday:'short',day:'numeric',month:'short'}):''})]));
@@ -205,7 +235,7 @@ function checkCard(d){var c=d.check, card=el('div',{cls:'card span2'});
   if(c.summary)card.appendChild(el('p',{cls:'summary',text:c.summary}));
   if(c.planned_days_ahead!=null){var n=c.planned_days_ahead;
     card.appendChild(el('div',{cls:'flag '+(n<3?'bad':n<7?'':'good')},[el('i'),n===0?'No workouts scheduled ahead':'Plan scheduled for the next '+n+' day'+(n===1?'':'s')]))}
-  (c.flags||[]).forEach(function(f){card.appendChild(el('div',{cls:'flag '+(f.level||'')},[el('i'),f.text||String(f)]))});
+  plainFlags(d).forEach(function(f){card.appendChild(el('div',{cls:'flag '+(f.level||'')},[el('i'),f.text||String(f)]))});
   return card}
 
 var ST={done:['Done','ok'],partial:['Partial','soon'],missed:['Missed','over'],planned:['Planned','muted'],extra:['Unplanned','soon']};
